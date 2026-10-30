@@ -1,0 +1,23 @@
+// POST /api/request: a visitor asks for access to the Meeple model. Saved privately to Vercel Blob; nothing is public.
+const { put } = require("@vercel/blob");
+const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+module.exports = async (req, res) => {
+  res.setHeader("content-type", "application/json; charset=utf-8");
+  res.setHeader("cache-control", "no-store");
+  if (req.method !== "POST") return res.status(405).end(JSON.stringify({ ok: false, error: "POST only" }));
+  let b = req.body;
+  if (typeof b === "string") { try { b = JSON.parse(b); } catch { b = {}; } }
+  b = b || {};
+  if (b.website) return res.status(200).end(JSON.stringify({ ok: true })); // honeypot: bots fill hidden fields
+  const name = clean(b.name, 80), email = clean(b.email, 120), why = clean(b.why, 1000), exp = clean(b.experience, 40);
+  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).end(JSON.stringify({ ok: false, error: "Please add your name and a valid email." }));
+  const at = new Date().toISOString();
+  const id = at.replace(/[:.]/g, "-") + "-" + Math.random().toString(36).slice(2, 8);
+  try {
+    await put(`requests/${id}.json`, JSON.stringify({ at, name, email, experience: exp, why, version: "v1", ua: clean(req.headers["user-agent"], 200) }, null, 2),
+      { access: "private", contentType: "application/json", addRandomSuffix: false });
+    return res.status(200).end(JSON.stringify({ ok: true, id }));
+  } catch (e) {
+    return res.status(500).end(JSON.stringify({ ok: false, error: "Couldn't save your request. Please try again." }));
+  }
+};

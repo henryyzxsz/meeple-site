@@ -1,0 +1,1 @@
+{"version":2,"framework":null,"outputDirectory":"dist","cleanUrls":true,"buildCommand":"echo prebuilt","redirects":[{"source":"/classic","destination":"/lab","permanent":false},{"source":"/learn","destination":"/lab","permanent":false},{"source":"/ledger","destination":"/lab","permanent":false},{"source":"/how-to","destination":"/how-to-play","permanent":false}]}

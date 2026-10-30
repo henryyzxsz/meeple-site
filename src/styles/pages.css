@@ -1,0 +1,41 @@
+/* Landing + how-to-play. Transform/opacity animations only. */
+.land{min-height:calc(100svh - 140px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px 16px;max-width:560px;margin:0 auto}
+.land-logo{display:flex;gap:6px}
+.tile{width:44px;height:44px;display:grid;place-items:center;border-radius:8px;font:800 22px var(--mono);color:var(--ink);background:var(--violet);animation:flipin var(--dur-slow) var(--ease-out) both}
+.tile.t2{background:var(--cyan);animation-delay:120ms}.tile.t3{background:var(--amber);animation-delay:240ms}.tile.t4{background:var(--text);animation-delay:360ms}
+@keyframes flipin{from{transform:rotateX(90deg);opacity:0}to{transform:none;opacity:1}}
+.land-title{font-size:clamp(40px,10vw,64px);letter-spacing:-.03em;margin:6px 0 0;line-height:1}
+.land-pitch{font-size:clamp(18px,4.6vw,22px);margin:4px 0;color:var(--text)}
+.land-num{font:600 13px var(--mono);color:var(--muted);letter-spacing:.06em;margin:4px 0 8px}
+.land-cta{display:flex;flex-direction:column;gap:10px;width:100%;max-width:340px}
+.btn.big{padding:16px 22px;font-size:17px;letter-spacing:.02em;text-align:center}
+.land-cta .btn{justify-content:center;text-align:center}
+.land-links{margin:8px 0 0}.land-links a{color:var(--violet-2);font-weight:600}
+.land-about{color:var(--muted);font-size:14px;line-height:1.55;margin:10px 0}
+.howto{list-style:none;padding:0;display:grid;gap:16px;margin:22px 0}
+.howto li{display:grid;grid-template-columns:minmax(0,220px) 1fr;gap:18px;align-items:center}
+@media (max-width:560px){.howto li{grid-template-columns:1fr}}
+.howto h2{margin:0 0 6px}.howto p{margin:0;color:var(--muted)}
+.demo{position:relative;background:var(--ink);border:1px solid var(--line);border-radius:12px;height:120px;display:grid;place-items:center;overflow:hidden}
+.demo .mini{position:absolute;left:6px;bottom:6px;font-size:9px;padding:2px 6px}
+.d-map svg{width:90%;height:80%}.d-map .px{fill:none;stroke:var(--text);stroke-width:2}
+.d-map .lvl{stroke:var(--violet);stroke-width:2;stroke-dasharray:5 4;animation:drop 2.4s var(--ease-out) infinite}
+.d-map .l2{stroke:var(--amber);animation-delay:.4s}
+@keyframes drop{0%{transform:translateY(-30px);opacity:0}25%,80%{transform:none;opacity:1}100%{opacity:0}}
+.d-turn{grid-template-rows:auto auto;gap:10px}.d-turn .btns{display:flex;gap:6px}
+.d-turn .btns span{font:700 11px var(--mono);padding:6px 9px;border-radius:8px;border:1px solid var(--line);color:var(--muted)}
+.d-turn .btns .on{border-color:var(--coral);color:var(--text);animation:pulse 2.4s var(--ease-out) infinite}
+@keyframes pulse{0%,100%{transform:none}10%{transform:scale(1.08)}20%{transform:none}}
+.d-turn .bars{display:flex;gap:5px;align-items:flex-end;height:36px}
+.d-turn .bars i{width:8px;height:24px;border-radius:2px;background:var(--blue);transform-origin:bottom;animation:grow 2.4s var(--ease-out) infinite}
+.d-turn .bars i:nth-child(even){background:var(--orange);height:16px}
+.d-turn .bars i:nth-child(2){animation-delay:.15s}.d-turn .bars i:nth-child(3){animation-delay:.3s}.d-turn .bars i:nth-child(4){animation-delay:.45s}.d-turn .bars i:nth-child(5){animation-delay:.6s}.d-turn .bars i:nth-child(6){animation-delay:.75s}
+@keyframes grow{0%{transform:scaleY(0);opacity:0}20%,85%{transform:none;opacity:1}100%{opacity:0}}
+.d-tiles{display:flex;gap:6px;place-content:center}
+.ft{width:34px;height:34px;display:grid;place-items:center;border-radius:6px;font:800 14px var(--mono);background:var(--blue);color:var(--ink);animation:flip 3s var(--ease-out) infinite}
+.ft.hollow{background:transparent;border:2px solid var(--orange);color:var(--orange)}.ft.dash{background:var(--ink-3);color:var(--muted)}
+.ft:nth-child(2){animation-delay:120ms}.ft:nth-child(3){animation-delay:240ms}.ft:nth-child(4){animation-delay:360ms}.ft:nth-child(5){animation-delay:480ms}
+@keyframes flip{0%{transform:rotateX(90deg)}10%,90%{transform:none}100%{transform:none}}
+html[data-motion=reduced] .land *, html[data-motion=reduced] .demo *{animation:none!important}
+@media (prefers-reduced-motion:reduce){html:not([data-motion=full]) .land *, html:not([data-motion=full]) .demo *{animation:none!important}}
+html.bg *{animation-play-state:paused!important}

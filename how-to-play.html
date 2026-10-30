@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How to play · Meeple</title><meta name="description" content="Three steps: map the board, make your moves, compare with the bot."><meta name="theme-color" content="#0E0B1A"><link rel="icon" href="/favicon.svg"></head>
+<body><main id="main" tabindex="-1"><div class="enter"><div class="eyebrow">HOW TO PLAY</div><h1>Three steps, one imaginary day.</h1>
+<p class="muted">Everyone gets the same made-up stock day, MEEP. The bot's algorithm plays it with exactly the information you have.</p></div>
+<ol class="howto">
+  <li class="panel enter" style="--i:1"><div class="demo d-map" aria-hidden="true"><svg viewBox="0 0 200 90"><polyline class="px" points="5,60 20,52 35,58 50,40 65,46 80,30 95,38 110,34"/><line class="lvl" x1="0" x2="200" y1="30" y2="30"/><line class="lvl l2" x1="0" x2="200" y1="60" y2="60"/></svg><span class="chip sim mini">Imaginary data. Not a real market.</span></div>
+    <div><h2>1. Map the board</h2><p>You see the first 90 minutes. Drag up to three level lines where price keeps turning, pick a read (uptrend, downtrend or range), and name the pattern if you can.</p></div></li>
+  <li class="panel enter" style="--i:2"><div class="demo d-turn" aria-hidden="true"><div class="btns"><span>LONG</span><span>SHORT</span><span class="on">PASS</span></div><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div><h2>2. Make five moves</h2><p>The day plays out in five chunks. At each turn choose LONG, SHORT or PASS, or HOLD or EXIT once you're in. One trade per day, and everything closes by 3:25. Passing all day is a fine result on a choppy day.</p></div></li>
+  <li class="panel enter" style="--i:3"><div class="demo d-tiles" aria-hidden="true"><span class="ft">L</span><span class="ft">H</span><span class="ft dash">–</span><span class="ft hollow">X</span><span class="ft dash">–</span></div>
+    <div><h2>3. Compare with the bot</h2><p>See both results in R (how much you made compared with what you risked, never dollars), flip your tiles, and read what the crew noticed. Share a spoiler-free grid and come back tomorrow.</p></div></li>
+</ol>
+<section id="glossary" style="margin-top:32px"><h2>Glossary</h2><dl>
+<dt>VWAP</dt><dd>The average price of the day so far, weighted by how much traded at each price. Price above it leans strong, below it leans weak.</dd>
+<dt>Prior high, low and close</dt><dd>Where MEEP topped out, bottomed out and finished on the imaginary day before. Price often reacts near them.</dd>
+<dt>Gap</dt><dd>The jump between the prior close and today's first price.</dd>
+<dt>Level</dt><dd>A price where MEEP keeps turning or stalling. You draw up to three when you map the board.</dd>
+<dt>Stop</dt><dd>Where you'd get out if the move goes against you. It sets how much you risk.</dd>
+<dt>Target</dt><dd>Where you'd take the gain if the move goes your way.</dd>
+<dt>R</dt><dd>Your result measured in units of what you risked. Losing your full stop is -1R; making twice your risk is +2R. There are no dollars in the game.</dd>
+<dt>The 3:25 rule</dt><dd>Every simulated trade is closed by 3:25 ET, so nothing is carried overnight.</dd>
+</dl></section>
+<p style="text-align:center;margin:28px 0"><a class="btn primary big" href="/play">PLAY TODAY'S PUZZLE</a></p></main>
+<footer class="foot"><b>Educational purposes only. Not investment advice. Imaginary data and simulated trading.</b><span><a href="/disclosures">Disclosures</a> · <a href="/about">About</a></span></footer>
+<script type="module" src="/src/pages/howto.ts"></script></body></html>
