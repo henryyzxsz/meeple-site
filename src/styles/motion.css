@@ -1,0 +1,99 @@
+/* Every control on the site moves. The rules in site.css calm all of it down for reduced-motion visitors. */
+
+/* ---------- buttons: hover lift, arcade press, light sweep ---------- */
+button,.btn,.seg span,.avatar,.levelchip,summary{transition:transform var(--dur-fast) var(--ease-spring),box-shadow var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out),filter var(--dur-fast) var(--ease-out)}
+.btn{position:relative;overflow:hidden;isolation:isolate;box-shadow:0 3px 0 #0a0e0a}
+.btn::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(110deg,transparent 28%,#ffffff30 50%,transparent 72%);transform:translateX(-125%)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 5px 0 #0a0e0a;border-color:#5a6843}
+.btn:hover::after{animation:sweep .75s var(--ease-out)}
+.btn:active{transform:translateY(3px);box-shadow:0 0 0 #0a0e0a;transition-duration:50ms}
+.btn.primary{box-shadow:0 3px 0 #8aa858}.btn.primary:hover{box-shadow:0 5px 0 #8aa858,0 0 22px #d5f98440;border-color:var(--lime)}.btn.primary:active{box-shadow:0 0 0 #8aa858}
+.btn:disabled{cursor:not-allowed;opacity:.62;transform:none;filter:none;box-shadow:0 0 0 #0a0e0a}.btn:disabled::after{display:none}
+.attn{animation:breathe 2.6s ease-in-out infinite}.attn:hover,.attn:active{animation:none}
+@keyframes sweep{to{transform:translateX(125%)}}
+@keyframes breathe{0%,100%{box-shadow:0 3px 0 #8aa858,0 0 0 0 #d5f98466}60%{box-shadow:0 3px 0 #8aa858,0 0 0 11px #d5f98400}}
+
+/* main nav: a line grows out from the middle */
+nav button{position:relative}nav button.active{border-color:transparent}
+nav button::after{content:'';position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--lime);transform:scaleX(0);transition:transform var(--dur-base) var(--ease-out)}
+nav button:hover{color:#e7ebde;filter:none}nav button:hover::after{transform:scaleX(.55)}nav button.active::after{transform:scaleX(1)}nav button:active{transform:translateY(1px)}
+
+/* cards you can press */
+.agent{position:relative}
+button.agent:active{transform:translateY(1px) scale(.985);transition-duration:50ms}
+.agent.selected{animation:selected var(--dur-slow) var(--ease-spring)}
+.agent:hover .portrait{animation:hop .5s var(--ease-spring)}
+.feature{transition:transform var(--dur-fast) var(--ease-spring),border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out),filter var(--dur-fast) var(--ease-out)}
+.feature:hover{transform:translateY(-4px);border-color:#7d9456;box-shadow:0 6px 0 #0b0f0b}.feature:active{transform:translateY(1px);box-shadow:0 0 0 #0b0f0b;transition-duration:50ms}
+.go i{transition:transform var(--dur-fast) var(--ease-spring)}.feature:hover .go i,.agent:hover .go i{transform:translateX(5px)}
+.levelchip:hover{transform:translateY(-2px);border-color:#7d9456}.levelchip:active{transform:translateY(1px);transition-duration:50ms}.levelchip:hover .lvnum{animation:hop .5s var(--ease-spring)}
+@keyframes selected{0%{transform:scale(.97)}60%{transform:scale(1.015)}100%{transform:none}}
+
+/* choices, tabs, links and everything else that takes a press */
+.seg span:hover{transform:translateY(-2px);border-color:#5a6843}.seg span:active{transform:scale(.95);transition-duration:50ms}
+.seg input:checked+span{animation:segpop var(--dur-slow) var(--ease-spring)}.seg input:disabled+span{cursor:default;opacity:.65;transform:none}
+.modetabs button:hover{color:#e7ebde;transform:translateY(-1px)}.modetabs button:active{transform:scale(.95);transition-duration:50ms}.modetabs button[aria-pressed=true]{animation:segpop var(--dur-slow) var(--ease-spring)}.modetabs button[aria-pressed=true]:hover{color:#18200e}
+.linkbtn{transition:color var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-spring)}.linkbtn:hover{color:#fff;transform:translateX(2px)}.linkbtn:active{transform:translateX(0) scale(.97)}
+.avatar:hover{transform:translateY(-2px) scale(1.04);border-color:var(--lime)}.avatar:active{transform:scale(.95);transition-duration:50ms}.avatar.bump{animation:bump .6s var(--ease-spring)}
+#setbtn:hover{transform:rotate(45deg)}#setbtn:active{transform:rotate(90deg) scale(.92)}
+summary:hover{color:var(--lime)}summary:active{transform:translateY(1px);transition-duration:50ms}
+.faq summary::after{transition:transform var(--dur-base) var(--ease-spring)}.faq details[open] summary::after{transform:rotate(135deg)}.faq details[open] p{animation:rise var(--dur-slow) var(--ease-out)}
+.sceneagent{transition:filter var(--dur-fast) var(--ease-out)}.sceneagent:hover{filter:brightness(1.18)}.sceneagent:active{filter:brightness(1.35)}.sceneagent:hover .bob{animation-duration:.7s}
+.footcol a{transition:color var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-spring)}.footcol a:hover{color:var(--lime);transform:translateX(3px)}
+input[type=range]::-webkit-slider-thumb{transition:transform var(--dur-fast) var(--ease-spring)}input[type=range]:active::-webkit-slider-thumb{transform:scale(1.3)}input[type=range]:active{cursor:grabbing}
+@keyframes segpop{0%{transform:scale(.9)}55%{transform:scale(1.07)}100%{transform:none}}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.28) rotate(-4deg)}70%{transform:scale(.96)}100%{transform:none}}
+
+/* a burst of pixels on every press (lib/motion.js) */
+.burst{position:fixed;z-index:60;width:0;height:0;pointer-events:none}
+.burst i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;animation:pxfly .52s var(--ease-out) forwards}
+@keyframes pxfly{to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.35)}}
+
+/* ---------- arriving on screen ---------- */
+.reveal{opacity:0}
+.reveal.in{opacity:1;animation:rise .55s var(--ease-out) backwards;animation-delay:calc(min(var(--i,0),7) * 70ms)}
+.modal{animation:pop var(--dur-slow) var(--ease-spring)}.modalback{animation:fadeonly var(--dur-base) var(--ease-out)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+
+/* ---------- the crew ---------- */
+.talk.say{animation:say var(--dur-slow) var(--ease-spring)}
+.hop{animation:bob 2.6s ease-in-out infinite}[data-who="1"] .hop{animation-delay:-.7s}[data-who="2"] .hop{animation-delay:-1.3s}[data-who="3"] .hop{animation-delay:-2s}
+.speaking .hop{animation:hop .55s var(--ease-spring)}
+.vote.stamp{animation:stamp .42s var(--ease-spring) backwards;animation-delay:calc(var(--i,0) * 140ms)}
+@keyframes say{from{opacity:0;transform:translateX(-50%) translateY(7px) scale(.86)}}
+@keyframes hop{40%{transform:translateY(-11px)}}
+@keyframes stamp{from{opacity:0;transform:scale(2) rotate(-9deg)}65%{opacity:1;transform:scale(.93)}}
+
+/* ---------- the round ---------- */
+.stages span{transition:color var(--dur-base) var(--ease-out)}.stages .now{animation:stagepulse 1.5s ease-in-out infinite}
+.drawline{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .7s var(--ease-out) .12s forwards}.drawline.late{animation-duration:1s;animation-delay:.35s}
+.bc-q{animation:blink 1.6s infinite}
+.waitrow .portrait{animation:bob 2.6s ease-in-out infinite;animation-delay:calc(var(--i,0) * -.6s)}.waiting.voted .portrait{animation:hop .55s var(--ease-spring);animation-delay:calc(var(--i,0) * 120ms)}
+.flipin{animation:flipin .55s var(--ease-spring) backwards;animation-delay:calc(var(--i,0) * 420ms)}
+.flipin .vote{animation:stamp .42s var(--ease-spring) backwards;animation-delay:calc(var(--i,0) * 420ms + 340ms)}
+.stamped{animation:stamped .5s var(--ease-spring)}
+.shake{animation:shake .38s var(--ease-out)}
+.headline{transform-origin:left center}
+.levelup{animation:pop var(--dur-slow) var(--ease-spring) backwards}.levelup .lvnum{animation:bump .7s var(--ease-spring) .2s backwards}
+.level.justopen{animation:unlock .85s var(--ease-spring)}
+.confetti{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;top:-12px;width:8px;height:8px;animation:pxfall 1.8s ease-in forwards}
+@keyframes stagepulse{50%{opacity:.5}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes flipin{from{opacity:0;transform:perspective(700px) rotateY(78deg) translateY(10px)}}
+@keyframes stamped{35%{transform:scale(.91) rotate(-2deg)}70%{transform:scale(1.05) rotate(1deg)}}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+@keyframes unlock{0%{box-shadow:0 0 0 0 #d5f98488;transform:scale(.985)}45%{box-shadow:0 0 0 8px #d5f98422;transform:scale(1.008)}100%{box-shadow:0 0 0 16px #d5f98400}}
+@keyframes pxfall{to{transform:translate(var(--drift),108vh) rotate(280deg)}}
+
+/* ---------- numbers and bars ---------- */
+.bar i,.h2hbar i,.h2hbar b{animation:barfill .9s var(--ease-out) backwards;animation-delay:calc(var(--i,0) * 90ms + 120ms)}
+.pf-dot{transition:y var(--dur-fast) var(--ease-out)}
+@keyframes barfill{from{transform:scaleX(0)}}
+
+/* ---------- reduced motion: nothing depends on an animation to be seen ---------- */
+html[data-motion=reduced] .reveal{opacity:1}
+html[data-motion=reduced] .hop,html[data-motion=reduced] .attn,html[data-motion=reduced] .bc-q,html[data-motion=reduced] .stages .now,html[data-motion=reduced] .waitrow .portrait{animation:none!important}
+html[data-motion=reduced] .drawline{stroke-dashoffset:0;animation:none!important}
+html[data-motion=reduced] .btn:hover,html[data-motion=reduced] .btn:active,html[data-motion=reduced] #setbtn:hover,html[data-motion=reduced] #setbtn:active{transform:none}
+@media(prefers-reduced-motion:reduce){html:not([data-motion=full]) .reveal{opacity:1}html:not([data-motion=full]) .drawline{stroke-dashoffset:0}html:not([data-motion=full]) .btn:hover,html:not([data-motion=full]) .btn:active{transform:none}}
