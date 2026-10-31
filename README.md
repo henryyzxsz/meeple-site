@@ -26,6 +26,8 @@ Open http://localhost:4173. The local static preview supports the mock game; Ver
 - `build-replay.mjs`: builds the replay into `dist/assets/` and updates its fingerprint in `dist/challenge.html`.
 - `ui-build/`: isolated replay dependencies with a lockfile.
 - `api/arena.js`: read-only private Blob catalog and recorded session reader.
+- `api/markets.js`, `lib/markets.js`: index levels, the VIX and year-to-date moves for the News tab, from Yahoo Finance with FRED as an end-of-day fallback. No keys.
+- `dist/shared/news-desk.js`, `dist/shared/news-desk.css`: the News tab. Edit these directly.
 - Existing `api/`, `lib/`, backend dependencies and other scripts are preserved from the shared repository.
 - `tests/replay-engine.test.mjs` and `tests/arena-api.test.cjs`: 13 offline checks.
 
