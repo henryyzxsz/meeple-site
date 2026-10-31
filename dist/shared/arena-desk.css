@@ -1,0 +1,18 @@
+/* Extras for the /challenge trading desk: scene picker, contract size, stop loss and take profit. */
+.scene-picker{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.scene-picker button,.desk-size button{cursor:pointer;border:1px solid #30343d;background:#1f2228;color:#c4c8d0;border-radius:8px;font:inherit;transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .16s ease,border-color .16s ease,color .16s ease}
+.scene-picker button{padding:8px 13px;font-size:12px}
+.scene-picker button:hover,.desk-size button:hover:not(:disabled){transform:translateY(-2px);border-color:#5a6478;color:#fff}
+.scene-picker button:active,.desk-size button:active:not(:disabled){transform:scale(.95);transition-duration:50ms}
+.scene-picker button[aria-pressed=true]{background:#426feb;border-color:#426feb;color:#fff}
+.desk-size,.desk-brackets{margin:14px 0}
+.desk-size label,.desk-brackets label{display:block;font-size:12px;color:#a1a6b1}
+.desk-size>div{display:grid;grid-template-columns:38px minmax(0,1fr) 38px 52px;gap:6px;margin-top:6px}
+.desk-size button{height:38px;font-size:15px}.desk-size .desk-max{font-size:12px}
+.desk-size button:disabled{opacity:.45;cursor:not-allowed}
+.desk-size input,.desk-brackets select{width:100%;height:38px;border:1px solid #30343d;border-radius:8px;background:#121418;color:#f4f3ef;font:inherit;text-align:center;transition:border-color .16s ease}
+.desk-size input:focus,.desk-brackets select:focus{border-color:#79a8ff;outline:none}
+.desk-brackets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.desk-brackets select{margin-top:6px;padding:0 8px;text-align:left}
+.text-button{transition:color .16s ease,transform .16s cubic-bezier(.2,.7,.2,1)}.text-button:hover{color:#fff;transform:translateY(-1px)}.text-button:active{transform:scale(.96);transition-duration:50ms}
+.vwap-legend{color:#b8aeeb}.level-legend{color:#f4b66b}
