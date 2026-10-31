@@ -1,0 +1,34 @@
+[
+  {
+    "file": "api/boardroom.js",
+    "sha": "226600acff442384906ff7009b9ffc1b1d4664b1"
+  },
+  {
+    "file": "api/news.js",
+    "sha": "bf75d22fc8148c32a54bc9e3adcdc2945a1d6afe"
+  },
+  {
+    "file": "api/paper-feed.js",
+    "sha": "584c5e7de890a926e61ca01504a25c7cdef650b6"
+  },
+  {
+    "file": "api/request.js",
+    "sha": "e04560870f2a7780206e6dcc1f342e4aa5b060f5"
+  },
+  {
+    "file": "lib/desk.js",
+    "sha": "55030fd23c5634a08f6a9f24972bdc3b41dd0162"
+  },
+  {
+    "file": "lib/news.js",
+    "sha": "bbc8bae08bfadd181cd0aa7d8912edb6a42ccd87"
+  },
+  {
+    "file": "lib/tapetwin.js",
+    "sha": "6f4e1f37bfbacba9e8a0514bb6dd0847ade57bae"
+  },
+  {
+    "file": "package-lock.json",
+    "sha": "3b007d08b51a78df176f819bd0531d43ef0065a4"
+  }
+]

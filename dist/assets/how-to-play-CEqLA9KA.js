@@ -1,0 +1,1 @@
+import"./modulepreload-polyfill-P2Xu9kJm.js";/* empty css              */import{n as e,r as t}from"./shell-brain-b22a334223.js";e({play:!0}),t(document.querySelectorAll(`.demo`));

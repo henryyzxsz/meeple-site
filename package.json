@@ -3,11 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "vite build",
-    "dev": "vite",
-    "test": "vitest run",
-    "typecheck": "tsc -p .",
-    "fetch-sessions": "node scripts/fetch-sessions.mjs"
+    "build": "node build-replay.mjs",
+    "dev": "python3 scripts-preview.py",
+    "test": "npm run test:replay",
+    "typecheck": "./ui-build/node_modules/.bin/tsc -p tsconfig.replay.json",
+    "fetch-sessions": "node scripts/fetch-sessions.mjs",
+    "setup:replay": "npm ci --prefix ui-build",
+    "test:replay": "node scripts/test-replay.mjs",
+    "build:legacy": "vite build",
+    "test:legacy": "vitest run"
   },
   "engines": {
     "node": ">=20"

@@ -1,6 +1,8 @@
 node_modules/
-dist/
 .vercel/
 .env*
+.test-build/
 test-results/
 playwright-report/
+__pycache__/
+.DS_Store

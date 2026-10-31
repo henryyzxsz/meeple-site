@@ -1,0 +1,10 @@
+import {build} from './ui-build/node_modules/esbuild/lib/main.js';
+import {createHash} from 'node:crypto';
+import {readFile,writeFile} from 'node:fs/promises';
+const result=await build({entryPoints:['app/mount.tsx'],tsconfig:'tsconfig.replay.json',bundle:true,write:false,format:'esm',jsx:'automatic',nodePaths:['ui-build/node_modules'],minify:true,sourcemap:false,target:['es2022'],define:{'process.env.NODE_ENV':'"production"'}});
+const code=result.outputFiles[0].contents;
+const filename=`arena-${createHash('sha256').update(code).digest('hex').slice(0,12)}.js`;
+await writeFile(`dist/assets/${filename}`,code);
+const html=await readFile('dist/challenge.html','utf8');
+await writeFile('dist/challenge.html',html.replace(/src="\/assets\/arena[^"/]*\.js"/,`src="/assets/${filename}"`));
+console.log(`Built ${filename}`);
