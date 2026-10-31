@@ -58,9 +58,15 @@ test('VWAP runs from the market open, so one heavy minute in the scene barely mo
   const first = heavy.filter(b => b.time >= utc(30, 13, 30)).slice(0, 2);
   assert.ok(s.candles[0].vwap < first[0].close + 5);
 });
-test('a key level comes from the prior session', () => {
-  const s = buildSession(trade(), bars, 20);
-  assert.equal(s.levels.find(l => l.label === 'Prior close').price, +bars[389].close.toFixed(2));
+test('a bad volume print that repeats the day total does not bend VWAP', () => {
+  const clean = buildSession(trade(), bars, 20), bad = bars.map(b => ({ ...b })), i = bad.findIndex(b => b.time === utc(30, 18, 30));
+  bad[i].volume = 1000 * 300;
+  const s = buildSession(trade(), bad, 20), at = s.candles.findIndex(c => c.time === bad[i].time);
+  assert.ok(Math.abs(s.candles[at].vwap - clean.candles[at].vwap) < 0.02);
+});
+test('the prior close uses the official daily close when there is one', () => {
+  assert.equal(buildSession(trade(), bars, 20, { '2026-10-29': 503.21 }).levels.find(l => l.label === 'Prior close').price, 503.21);
+  assert.equal(buildSession(trade(), bars, 20).levels.find(l => l.label === 'Prior close').price, +bars[389].close.toFixed(2));
 });
 test('option prices behave: calls rise with price, puts fall, and time adds value', () => {
   assert.ok(optionPrice('CALL', 505, 500, 0.2, 0.001) > optionPrice('CALL', 495, 500, 0.2, 0.001));
