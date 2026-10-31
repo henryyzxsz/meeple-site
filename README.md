@@ -1,26 +1,46 @@
-# Meeple
+# Meeple — current shared website
 
-A game about how markets work. Make a call on SPY, see what four AI players think, and learn from both sides.
+This branch contains the graphite, blue, and amber website currently published at https://themeeple.vercel.app, including the options replay at `/challenge` and the four-voice Meeple meeting at `/#meeple`.
 
-Educational purposes only. Not investment advice. Simulated trading with practice money; simulated results do not predict real results.
+## Get started
 
-## Run it
+Requires Node 20+ and Python 3 for the simple local preview.
 
+```sh
+npm ci
+npm run setup:replay
+npm run build
+npm run typecheck
+npm test
+npm run dev
 ```
-npm install
-npx vite                # dev server
-npx vitest run          # unit tests
-npx playwright test     # browser test (builds first: npx vite build)
-```
 
-- Page: `index.html`, a single page with hash routes (`#play`, `#scoreboard`, `#learn`, `#boardroom`, `#about`, `#disclosures`)
-- Site shell, boardroom and live desks: `src/app.js`
-- Player side (home cards, the round, scoreboard, Rulebook levels): `src/game/ui.js`
-- Game rules, simulated rounds, streaks and levels: `src/game/rounds.ts`, `src/game/player.ts`
-- Rulebook tools: `src/learn/payoff.ts`
-- Styles: `src/styles/site.css` (the look), `pages.css` (layouts), `motion.css` (all animation)
-- Server functions: `api/` and `lib/`. API keys live only in server environment variables and never reach the browser.
+Open http://localhost:4173. The local static preview supports the mock game; Vercel supplies the server APIs. Configure any required secrets privately in Vercel, never in this repository.
 
-## Deploying
+## Current code
 
-Vercel does not build this project (`buildCommand` in `vercel.json` is `echo prebuilt`). It serves `dist/` exactly as it is, so run `npx vite build` and include `dist/` before every deploy.
+- `dist/`: complete, checked-in production frontend, including HTML, JavaScript, styles, artwork and mock session JSON. Vercel serves this directory.
+- `components/MeepleChallenge.tsx`: editable React replay interface.
+- `components/replay-engine.ts`: deterministic positions, fills, balances and results.
+- `app/`: React mounting code and Next-compatible page wrapper.
+- `build-replay.mjs`: builds the replay into `dist/assets/` and updates its fingerprint in `dist/challenge.html`.
+- `ui-build/`: isolated replay dependencies with a lockfile.
+- `api/arena.js`: read-only private Blob catalog and recorded session reader.
+- Existing `api/`, `lib/`, backend dependencies and other scripts are preserved from the shared repository.
+- `tests/replay-engine.test.mjs` and `tests/arena-api.test.cjs`: 13 offline checks.
+
+The restored shell was recovered from the deployed site, so its active HTML/CSS/JavaScript lives in `dist/`. Older `src/`, `public/`, root `index.html` and Vite configuration are retained for reference; they do not recreate the current design. `build:legacy` rebuilds that older site and replaces `dist/`: do not run it for this release. The normal build intentionally rebuilds only the editable replay and preserves the restored shell.
+
+## Behavior and data status
+
+Intro action is Play. Learn, Play, Bot, Lab and Beat the Bot are absent from navigation; Boardroom is renamed Meeple. Home, dashboard and meeting use the consistent theme.
+
+A visitor is assigned a stable session from the latest published recorded day. The replay and four-voice meeting use the same session. Recorded purchases use ask prices and closes use bid prices; bot returns come from recorded fills. Meeting explanations are reconstructions from logged reasons, not recordings of a real AI debate.
+
+No eligible real quote recording is published yet. The site explicitly falls back to a labeled, unranked mock. No Alpaca trader, credentials, private trading journals or hosting subscription is included or started by this website update. The Render worker remains uncreated at the user's request; intended future window is 06:30 Pacific to exchange close.
+
+## Deployment
+
+`vercel.json` serves checked-in `dist/` without rebuilding the older Vite site. Run the checks above and commit the regenerated frontend before deployment. Retain all existing backend source. `backend-references.json` records the original deployment provenance; the backend source itself is already present in this shared repository.
+
+Public leaderboards, verified scoring and bot training remain future work.
