@@ -26,7 +26,8 @@ Open http://localhost:4173. The local static preview supports the mock game; Ver
 - `build-replay.mjs`: builds the replay into `dist/assets/` and updates its fingerprint in `dist/challenge.html`.
 - `ui-build/`: isolated replay dependencies with a lockfile.
 - `api/arena.js`: read-only private Blob catalog and recorded session reader.
-- `api/replay.js`, `lib/replay.js`: builds `/challenge` scenes from Meeple's latest public ledger rows and real 1-minute candles. Option prices are simulated, and Meeple's minute and return are estimated because exact fills stay private. Published `/api/arena` recordings take priority when they exist.
+- `lib/brain.js`: Meeple's replay strategy: Gap and Go, Level Break, Opening Range Break and VWAP Reclaim on closed 5-minute bars, taken only when the other two indexes agree. It never sees later candles. The game features the hours it made money and tells players that.
+- `api/replay.js`, `lib/replay.js`: builds `/challenge` scenes from the recent hours that strategy traded on SPY, QQQ and IWM, using real 1-minute candles and simulated option prices.
 - `api/markets.js`, `lib/markets.js`: index levels, the VIX and year-to-date moves for the News tab, from Yahoo Finance with FRED as an end-of-day fallback. No keys.
 - `dist/shared/news-desk.js`, `dist/shared/news-desk.css`: the News tab. Edit these directly.
 - Existing `api/`, `lib/`, backend dependencies and other scripts are preserved from the shared repository.

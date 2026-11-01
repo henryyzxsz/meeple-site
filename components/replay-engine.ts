@@ -1,7 +1,10 @@
 export type Kind = 'CALL' | 'PUT';
-export interface Candle {minute:number;time:number;timeStr:string;open:number;high:number;low:number;close:number;vwap?:number;callPrice:number;putPrice:number;callBid?:number;callAsk?:number;putBid?:number;putAsk?:number}
+export interface Candle {minute:number;time:number;timeStr:string;open:number;high:number;low:number;close:number;vwap?:number;ema9?:number;ema21?:number;rsi?:number;callPrice:number;putPrice:number;callBid?:number;callAsk?:number;putBid?:number;putAsk?:number}
 export interface Level {label:string;price:number}
-export interface Session {id:string;name:string;dataSource:'mock'|'recorded'|'simulated';description:string;underlying:string;dateLabel:string;initialCapital:number;maxBudget?:number;contracts:number;multiplier:number;startIndex:number;execution:'sample-price'|'bid-ask';feed?:'indicative'|'opra';strike?:number;levels?:Level[];callContract?:string;putContract?:string;bot:{kind:Kind;entryIndex:number;exitIndex:number;entryPrice?:number;exitPrice?:number;contracts?:number;pnl?:number;entryTime?:string;exitTime?:string;result?:string;reason?:string};candles:Candle[]}
+export interface Check {voice:string;job:string;ok:boolean;text:string;detail:string}
+export interface Play {setup:string;strike:number;kind:Kind;entryIndex:number;exitIndex:number;contracts:number;entryPrice:number;exitPrice:number;pnl:number;reason:string;stopLevel:number;targetLevel:number;checks:Check[]}
+export interface Pass {index:number;kind:Kind;checks:Check[]}
+export interface Session {id:string;name:string;plays?:Play[];passes?:Pass[];dataSource:'mock'|'recorded'|'simulated';description:string;underlying:string;dateLabel:string;initialCapital:number;maxBudget?:number;contracts:number;multiplier:number;startIndex:number;execution:'sample-price'|'bid-ask';feed?:'indicative'|'opra';strike?:number;levels?:Level[];callContract?:string;putContract?:string;bot:{kind:Kind;entryIndex:number;exitIndex:number;entryPrice?:number;exitPrice?:number;contracts?:number;pnl?:number;entryTime?:string;exitTime?:string;result?:string;reason?:string};candles:Candle[]}
 export interface Brackets {stopPct:number|null;targetPct:number|null}
 export interface Trade {kind:Kind;entryIndex:number;exitIndex:number;entryPrice:number;exitPrice:number;contracts:number;pnl:number;reason:'manual'|'session close'|'stop loss'|'take profit'}
 export interface Position extends Brackets {kind:Kind;entryIndex:number;entryPrice:number;contracts:number}
@@ -48,6 +51,8 @@ export function benchmark(s:Session):Trade {
  const b=s.bot,entryPrice=b.entryPrice??price(s,b.entryIndex,b.kind,'buy'),exitPrice=b.exitPrice??price(s,b.exitIndex,b.kind);
  return {kind:b.kind,entryIndex:b.entryIndex,exitIndex:b.exitIndex,entryPrice,exitPrice,contracts:s.contracts,pnl:b.pnl??cents((exitPrice-entryPrice)*s.contracts*s.multiplier),reason:'manual'};
 }
+/** Meeple's account return: every trade it made in the scene, on the same starting capital. */
+export const meepleReturn=(s:Session)=>(s.plays?s.plays.reduce((a,p)=>a+p.pnl,0):benchmark(s).pnl)/s.initialCapital*100;
 export const verdict=(you:number,bot:number)=>Math.abs(you-bot)<1e-8?'tie':you>bot?'win':'loss';
 /** You can't beat Meeple by sitting out: only a session with at least one trade can win or tie. */
 export const outcomeOf=(x:State,you:number,bot:number)=>x.trades.length?verdict(you,bot):'sat out';
