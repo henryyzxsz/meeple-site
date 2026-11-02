@@ -4,7 +4,7 @@
   --bg:#101114; --panel:#181a1f; --line:#30343d; --muted:#a1a6b1;
   --lime:#79a8ff; --orange:#f4b66b; --purple:#b8aeeb;
   --ink:#101114; --ink-2:#181a1f; --ink-3:#22252c;
-  --violet:#426feb; --violet-2:#91b3ff; --cyan:#79a8ff;
+  --violet:#3d69e6; --violet-2:#91b3ff; --cyan:#79a8ff;
   --coral:#f18c86; --amber:#f4b66b; --blue:#79a8ff;
   --text:#f4f3ef; --dim:#8b919d; --up:#80c4ae; --down:#f18c86; --flat:#b8bdc8;
   --radius:12px; --radius-sm:8px;
@@ -57,7 +57,7 @@ p {line-height:1.7}
 .btn:after {display:none}
 .btn:hover {background:#2b303a;border-color:#6d7c96;box-shadow:none;transform:translateY(-1px)}
 .btn:active {transform:translateY(1px);box-shadow:none}
-.btn.primary {background:#426feb;color:#fff;border-color:#426feb;box-shadow:none;font-weight:650}
+.btn.primary {background:#3d69e6;color:#fff;border-color:#3d69e6;box-shadow:none;font-weight:650}
 .btn.primary:hover {background:#527ff8;border-color:#83a5ff;box-shadow:0 0 0 3px #426feb20}
 .btn.primary:active {box-shadow:none;background:#355fce}
 .btn:disabled {opacity:.5;transform:none;box-shadow:none}
@@ -146,7 +146,7 @@ p {line-height:1.7}
 .round {padding:28px}
 .seg span {background:#22252c;border-color:#3a404c;border-radius:7px;padding:13px 20px;min-height:44px}
 .seg span:hover {border-color:#91b3ff;transform:none}
-.seg input:checked+span {background:#426feb;border-color:#79a8ff;color:#fff;animation:none;box-shadow:0 0 0 3px #426feb20}
+.seg input:checked+span {background:#3d69e6;border-color:#79a8ff;color:#fff;animation:none;box-shadow:0 0 0 3px #426feb20}
 .modetabs {background:#111318;border-radius:8px;padding:4px;border:1px solid var(--line)}
 .modetabs button {border-radius:5px;color:#aeb4c0;padding:10px 14px}
 .modetabs button[aria-pressed=true],.modetabs button[aria-pressed=true]:hover {color:#fff;background:#303b51;animation:none}

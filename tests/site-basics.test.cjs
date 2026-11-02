@@ -1,0 +1,87 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, ".."), dist = path.join(root, "dist");
+const read = f => fs.readFileSync(path.join(dist, f), "utf8");
+const vercel = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
+const PUBLIC_PAGES = { "/": "index.html", "/challenge": "challenge.html", "/bot": "bot.html", "/privacy": "privacy.html", "/terms": "terms.html" };
+const allFiles = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? allFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+const exists = url => {
+  const clean = url.split(/[?#]/)[0];
+  if (clean === "/") return true;
+  return fs.existsSync(path.join(dist, clean)) || fs.existsSync(path.join(dist, clean + ".html")) || vercel.redirects.some(r => r.source === clean);
+};
+
+test("every public page has a title, description, canonical link and social preview", () => {
+  for (const [url, file] of Object.entries(PUBLIC_PAGES)) {
+    const t = read(file), get = re => (t.match(re) || [])[1];
+    assert.ok(get(/<title>([^<]+)<\/title>/), file + " title");
+    const desc = get(/<meta name="description" content="([^"]+)"/);
+    assert.ok(desc && desc.length >= 50 && desc.length <= 160, file + " description length");
+    assert.strictEqual(get(/<link rel="canonical" href="([^"]+)"/), "https://themeeple.vercel.app" + url);
+    assert.ok(get(/<meta property="og:image" content="([^"]+)"/), file + " og:image");
+    assert.ok(get(/<meta name="twitter:card" content="([^"]+)"/), file + " twitter card");
+    assert.ok(t.includes('href="/favicon.svg"') && t.includes('href="/apple-touch-icon.png"'), file + " icons");
+    assert.ok(t.includes('/shared/site-extras.js'), file + " cookie choice and form checks");
+    assert.ok(t.includes('href="/privacy"') && t.includes('href="/terms"'), file + " legal links");
+    assert.ok(t.includes("data-cookie-settings"), file + " cookie settings");
+  }
+});
+
+test("the sitemap lists exactly the public pages, and robots.txt points to it", () => {
+  const listed = [...read("sitemap.xml").matchAll(/<loc>https:\/\/themeeple\.vercel\.app([^<]*)<\/loc>/g)].map(m => m[1]).sort();
+  assert.deepStrictEqual(listed, Object.keys(PUBLIC_PAGES).sort());
+  assert.match(read("robots.txt"), /Sitemap: https:\/\/themeeple\.vercel\.app\/sitemap\.xml/);
+});
+
+test("social images and icons exist and are compressed", () => {
+  for (const f of ["og-image.jpg", "favicon.ico", "favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png"]) assert.ok(fs.existsSync(path.join(dist, f)), f);
+  assert.ok(fs.statSync(path.join(dist, "og-image.jpg")).size < 150 * 1024);
+});
+
+test("internal links on public pages all lead somewhere", () => {
+  for (const f of [...Object.values(PUBLIC_PAGES), "404.html"]) {
+    for (const [, url] of read(f).matchAll(/(?:href|src)="(\/[^"]*)"/g)) assert.ok(exists(url), `${f} links to ${url}`);
+  }
+});
+
+test("redirects lead somewhere and retire the old puzzle pages", () => {
+  for (const r of vercel.redirects) assert.ok(exists(r.destination), r.source);
+  for (const old of ["/about", "/disclosures", "/how-to-play", "/play"]) assert.ok(vercel.redirects.some(r => r.source === old), old);
+});
+
+test("HTTPS is forced and security headers are set on every page", () => {
+  const rule = vercel.headers.find(h => h.source === "/(.*)"), names = rule.headers.map(h => h.key);
+  for (const h of ["Strict-Transport-Security", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy"]) assert.ok(names.includes(h), h);
+  assert.match(rule.headers.find(h => h.key === "Strict-Transport-Security").value, /max-age=\d{8,}/);
+});
+
+test("no secrets or http links are served to browsers", () => {
+  const banned = [/APCA_[A-Z_]*/, /BLOB_READ_WRITE/, /\bsk-[A-Za-z0-9]{16,}/, /\bghp_[A-Za-z0-9]{20,}/, /\bPK[A-Z0-9]{18}\b/, /process\.env/];
+  for (const file of allFiles(dist).filter(f => /\.(html|js|css|json)$/.test(f))) {
+    const t = fs.readFileSync(file, "utf8");
+    for (const re of banned) assert.ok(!re.test(t), `${path.relative(dist, file)} has ${re}`);
+  }
+  for (const file of ["index.html", "challenge.html", "privacy.html", "terms.html", "404.html"]) assert.ok(!/(?:src|href)="http:\/\//.test(read(file)), file);
+});
+
+test("analytics only start after a yes", () => {
+  const js = read("shared/site-extras.js");
+  assert.ok(!Object.values(PUBLIC_PAGES).some(f => read(f).includes("_vercel/insights")), "no page loads analytics directly");
+  assert.match(js, /if \(choice === "accepted"\) startAnalytics\(\)/);
+});
+
+test("the home page shows straight away, with no flash of the old boardroom", () => {
+  const t = read("index.html");
+  assert.match(t, /<section class="intro hidden">/);
+  assert.match(t, /<div id="boardroom" class="hidden">/);
+  assert.match(t, /<section id="home" class="hidden sec"><script>[^<]*classList\.remove\("hidden"\)<\/script>/);
+});
+
+test("the 404 page isn't indexed and offers a way back", () => {
+  const t = read("404.html");
+  assert.match(t, /noindex/);
+  assert.ok(t.includes('href="/challenge"') && t.includes('href="/"'));
+});

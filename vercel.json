@@ -4,6 +4,42 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "buildCommand": "echo prebuilt",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    }
+  ],
   "redirects": [
     {
       "source": "/play",
@@ -17,12 +53,12 @@
     },
     {
       "source": "/classic",
-      "destination": "/#boardroom",
+      "destination": "/challenge#mind",
       "permanent": false
     },
     {
       "source": "/learn",
-      "destination": "/#learn",
+      "destination": "/#home",
       "permanent": false
     },
     {
@@ -32,13 +68,38 @@
     },
     {
       "source": "/how-to",
-      "destination": "/#learn",
+      "destination": "/#home",
+      "permanent": false
+    },
+    {
+      "source": "/how-to-play",
+      "destination": "/#home",
       "permanent": false
     },
     {
       "source": "/news",
       "destination": "/#news",
       "permanent": false
+    },
+    {
+      "source": "/about",
+      "destination": "/#about",
+      "permanent": false
+    },
+    {
+      "source": "/disclosures",
+      "destination": "/#disclosures",
+      "permanent": false
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/terms-and-conditions",
+      "destination": "/terms",
+      "permanent": true
     }
   ]
 }

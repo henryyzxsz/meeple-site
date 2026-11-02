@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /lab
+
+Sitemap: https://themeeple.vercel.app/sitemap.xml

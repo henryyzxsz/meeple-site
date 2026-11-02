@@ -6,7 +6,7 @@
 .scene-picker button,.mind-tabs button{padding:8px 13px;font-size:12px}
 .scene-picker button:hover,.mind-tabs button:hover,.desk-size button:hover:not(:disabled){transform:translateY(-2px);border-color:#5a6478;color:#fff}
 .scene-picker button:active,.mind-tabs button:active,.desk-size button:active:not(:disabled){transform:scale(.95);transition-duration:50ms}
-.scene-picker button[aria-pressed=true],.mind-tabs button[aria-pressed=true]{background:#426feb;border-color:#426feb;color:#fff}
+.scene-picker button[aria-pressed=true],.mind-tabs button[aria-pressed=true]{background:#3d69e6;border-color:#3d69e6;color:#fff}
 .arena-workspace{align-items:start}
 .playback{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.playback-buttons{display:flex;align-items:center;gap:8px}
 .playback select{height:38px;padding:0 8px;border:1px solid #30343d;border-radius:8px;background:#121418;color:#f4f3ef;font:inherit;font-size:12px}
@@ -51,3 +51,5 @@ html[data-motion=reduced] .mind,html[data-motion=reduced] .mind-trade{animation:
 .last-session{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin:0 0 16px;padding:16px 20px;border:1px solid #30343d;border-radius:10px;background:#181a1f}
 .last-session h2{margin:4px 0 2px;font-size:20px;letter-spacing:-.5px}.last-session p{margin:0;font-size:13px;color:#a1a6b1}
 .last-score{display:flex;gap:10px}.last-score div{min-width:112px;padding:9px 13px;border:1px solid #30343d;border-radius:8px;background:#121418}.last-score span{display:block;font-size:11px;color:#a1a6b1}.last-score b{display:block;margin-top:3px;font-size:19px;letter-spacing:-.4px}
+/* Holds the page open while the game loads, so the footer doesn't jump. */
+#replay-root{min-height:100vh}

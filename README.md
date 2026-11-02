@@ -43,6 +43,17 @@ A visitor is assigned a stable session from the latest published recorded day. T
 
 No eligible real quote recording is published yet. The site explicitly falls back to a labeled, unranked mock. No Alpaca trader, credentials, private trading journals or hosting subscription is included or started by this website update. The Render worker remains uncreated at the user's request; intended future window is 06:30 Pacific to exchange close.
 
+## Site basics
+
+`dist/shared/site-extras.js` and `.css` load on every page. They hold the cookie banner, the Vercel Web Analytics loader (only runs after Accept), form error messages, and the phone text sizes.
+
+- Pages: `dist/privacy.html`, `dist/terms.html` and `dist/404.html`. Vercel shows `404.html` for unknown addresses.
+- Search and sharing: `dist/robots.txt`, `dist/sitemap.xml`, and the tags in each page's `<head>`. If a public page is added, add it to the sitemap too.
+- Images: run `node scripts/make-brand-images.mjs` to redraw the icons and `dist/og-image.jpg`.
+- Security headers and redirects: `vercel.json`. `/about`, `/disclosures` and `/how-to-play` redirect because those older pages describe a retired puzzle.
+- Spam: `api/request.js` has a hidden field, a minimum fill time, a same-site check and a limit of 5 requests per visitor every 10 minutes. The limit lives in memory, so each server instance counts separately.
+- Analytics need Web Analytics turned on in the Vercel project.
+
 ## Deployment
 
 `vercel.json` serves checked-in `dist/` without rebuilding the older Vite site. Run the checks above and commit the regenerated frontend before deployment. Retain all existing backend source. `backend-references.json` records the original deployment provenance; the backend source itself is already present in this shared repository.
