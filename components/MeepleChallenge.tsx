@@ -14,32 +14,36 @@ function TradeRows({trades,session,open,now}:{trades:Trade[];session:Session;ope
  const live=open&&now!==undefined?(price(session,now,open.kind)-open.entryPrice)*open.contracts*session.multiplier:0;
  return <div className="replay-table" role="region" aria-label="Trade list" tabIndex={0}><table><thead><tr><th>Option</th><th>Bought → sold</th><th>Prices</th><th>P&amp;L</th></tr></thead><tbody>{trades.map((t,i)=><tr key={i}><td>{t.contracts} × {t.kind}<small>{WHY[t.reason]||'You closed it'}</small></td><td>{session.candles[t.entryIndex].timeStr} → {session.candles[t.exitIndex].timeStr}</td><td>{money(t.entryPrice)} → {money(t.exitPrice)}</td><td className={t.pnl>=0?'positive':'negative'}>{signed(t.pnl)}</td></tr>)}{open&&now!==undefined?<tr className="open-row"><td>{open.contracts} × {open.kind}<small>Still open</small></td><td>{session.candles[open.entryIndex].timeStr} → now</td><td>{money(open.entryPrice)} → {money(price(session,now,open.kind))}</td><td className={live>=0?'positive':'negative'}>{signed(live)}</td></tr>:null}</tbody></table></div>;
 }
-/** A small label on the chart, kept inside the plot area. */
-function Tag({x0,y0,text,color}:{x0:number;y0:number;text:string;color:string}) {
- const w=text.length*6.2+14,cx=Math.min(Math.max(x0,46+w/2),872-w/2),cy=Math.min(Math.max(y0,36),256);
- return <g className="trade-tag"><rect x={cx-w/2} y={cy-11} width={w} height={17} rx="4" fill="#101114" fillOpacity=".9" stroke={color} strokeOpacity=".75"/><text x={cx} y={cy+2} textAnchor="middle" fill={color} fontSize="10.5" fontWeight="600">{text}</text></g>;
+/** Your buys and sells, labeled in a strip under the candles so the labels never cover the price. Buys sit on the top row, sells below, and labels in a row slide apart instead of overlapping. */
+interface Label {x:number;at:number;row:0|1;text:string;color:string}
+const LANES=[276,298];
+function Labels({labels}:{labels:Label[]}) {
+ const placed=[0,1].flatMap(row=>{let right=40;return labels.filter(l=>l.row===row).sort((a,b)=>a.x-b.x).map(l=>{const w=l.text.length*5.9+12,cx=Math.min(Math.max(l.x,right+w/2+4,44+w/2),874-w/2);right=cx+w/2;return {...l,w,cx}})});
+ return <>{placed.map((l,i)=><g key={i} className="trade-tag"><line x1={l.x} x2={l.x} y1={l.at+7} y2={LANES[l.row]-10} stroke={l.color} strokeOpacity=".35" strokeDasharray="2 3"/><rect x={l.cx-l.w/2} y={LANES[l.row]-10} width={l.w} height={16} rx="4" fill="#101114" stroke={l.color} strokeOpacity=".7"/><text x={l.cx} y={LANES[l.row]+2} textAnchor="middle" fill={l.color} fontSize="10" fontWeight="600">{l.text}</text></g>)}</>;
 }
 const short=(s:Session,i:number)=>s.candles[i].timeStr.replace(/ [AP]M/,'');
 const scale=(s:Session,upto:number)=>{const seen=s.candles.slice(0,upto+1),n=s.candles.length,lo=Math.min(...seen.map(c=>Math.min(c.low,c.vwap??c.low))),hi=Math.max(...seen.map(c=>Math.max(c.high,c.vwap??c.high))),pad=Math.max((hi-lo)*.08,.1),bottom=lo-pad,top=hi+pad;return {seen,bottom,top,y:(p:number)=>250-(p-bottom)/(top-bottom)*205,x:(i:number)=>48+i/(n-1)*815,w:Math.max(1.5,Math.min(16,560/n)),every:Math.max(1,Math.ceil(n/7))}};
-function Candles({s,upto}:{s:Session;upto:number}) {
+function Candles({s,upto,axis=294}:{s:Session;upto:number;axis?:number}) {
  const {seen,bottom,top,y,x,w,every}=scale(s,upto);
  return <>
   {[0,1,2,3,4].map(i=>{const p=bottom+(top-bottom)*i/4;return <g key={i}><line x1="42" x2="875" y1={y(p)} y2={y(p)} stroke="#2e3541" strokeDasharray="3 6"/><text x="888" y={y(p)+4} fill="#969fae" fontSize="11">{p.toFixed(2)}</text></g>})}
   {s.startIndex>0?<g><rect x="42" y="24" width={Math.max(0,x(s.startIndex)-w-42)} height="236" fill="#ffffff" fillOpacity=".025"/><text x="50" y="20" fill="#7e899b" fontSize="10">LOOK BACK</text><line x1={x(s.startIndex)-w} x2={x(s.startIndex)-w} y1="24" y2="260" stroke="#7e899b" strokeDasharray="2 4"/></g>:null}
   {seen.map((c,i)=><g key={c.minute}><line x1={x(i)} x2={x(i)} y1={y(c.high)} y2={y(c.low)} stroke={c.close>=c.open?UP:DOWN} strokeWidth="1"/><rect x={x(i)-w/2} y={Math.min(y(c.open),y(c.close))} width={w} height={Math.max(1.5,Math.abs(y(c.open)-y(c.close)))} fill={c.close>=c.open?UP:DOWN}/></g>)}
-  {s.candles.map((c,i)=>i%every===0&&i<=upto?<text key={i} x={x(i)} y="294" textAnchor="middle" fill="#969fae" fontSize="11">{c.timeStr.replace(/ [AP]M/,'')}</text>:null)}
+  {s.candles.map((c,i)=>i%every===0&&i<=upto?<text key={i} x={x(i)} y={axis} textAnchor="middle" fill="#969fae" fontSize="11">{c.timeStr.replace(/ [AP]M/,'')}</text>:null)}
  </>;
 }
 const line=(s:Session,upto:number,field:'vwap'|'ema9'|'ema21')=>{const {seen,x,y}=scale(s,upto);return seen.map((c,i)=>`${x(i).toFixed(1)},${y(c[field]??c.close).toFixed(1)}`).join(' ')};
 function Chart({s,state}:{s:Session;state:State}) {
- const {y,x,w,bottom,top}=scale(s,state.index),levels=(s.levels||[]).filter(l=>l.price>bottom&&l.price<top);
- return <svg className="replay-chart" viewBox="0 0 940 310" role="img" aria-label={`${s.underlying} candles through ${s.candles[state.index].timeStr}`}>
-  <Candles s={s} upto={state.index}/>
+ const {y,x,w,bottom,top}=scale(s,state.index),levels=(s.levels||[]).filter(l=>l.price>bottom&&l.price<top),p=state.position,at=(i:number)=>y(s.candles[i].close);
+ const labels:Label[]=[...state.trades.flatMap(t=>[{x:x(t.entryIndex),at:at(t.entryIndex),row:0 as const,text:`BUY ${t.kind} ${short(s,t.entryIndex)}`,color:YOU},{x:x(t.exitIndex),at:at(t.exitIndex),row:1 as const,text:`SOLD ${short(s,t.exitIndex)} ${signed(t.pnl)}`,color:t.pnl>=0?UP:DOWN}]),...(p?[{x:x(p.entryIndex),at:at(p.entryIndex),row:0 as const,text:`BUY ${p.kind} ${short(s,p.entryIndex)}`,color:YOU}]:[])];
+ return <svg className="replay-chart" viewBox="0 0 940 336" role="img" aria-label={`${s.underlying} candles through ${s.candles[state.index].timeStr}`}>
+  <Candles s={s} upto={state.index} axis={324}/>
+  {labels.length?<Labels labels={labels}/>:<text x="458" y="290" textAnchor="middle" fill="#7e899b" fontSize="10">YOUR BUYS AND SELLS ARE LABELED HERE</text>}
   {levels.map(l=><g key={l.label}><line x1="42" x2="875" y1={y(l.price)} y2={y(l.price)} stroke={MEEPLE} strokeOpacity=".5"/><text x="46" y={y(l.price)-4} fill={MEEPLE} fontSize="10">{l.label} {l.price.toFixed(2)}</text></g>)}
   {s.candles[0].vwap?<polyline points={line(s,state.index,'vwap')} fill="none" stroke="#b8aeeb" strokeWidth="1.5"/>:null}
   {!state.done?<><line x1={x(state.index)+w} x2={x(state.index)+w} y1="30" y2="260" stroke="#79a8ff" strokeDasharray="4 5"/><text x={Math.min(x(state.index)+w+14,720)} y="32" fill="#7e899b" fontSize="10">NEXT CANDLES HIDDEN</text></>:null}
-  {state.trades.map((t,i)=>{const a=y(s.candles[t.entryIndex].close),b=y(s.candles[t.exitIndex].close),won=t.pnl>=0?UP:DOWN;return <g key={i} className="trade-mark"><line x1={x(t.entryIndex)} x2={x(t.exitIndex)} y1={a} y2={b} stroke={YOU} strokeWidth="1.5" strokeDasharray="4 3"/><circle cx={x(t.entryIndex)} cy={a} r="5.5" fill={YOU} stroke="#101114"/><rect x={x(t.exitIndex)-5} y={b-5} width="10" height="10" fill={won} stroke="#101114"/><Tag x0={x(t.entryIndex)} y0={a-15} text={`YOU BOUGHT ${t.kind} ${short(s,t.entryIndex)}`} color={YOU}/><Tag x0={x(t.exitIndex)} y0={b+22} text={`SOLD ${short(s,t.exitIndex)} ${signed(t.pnl)}`} color={won}/></g>})}
-  {state.position?(()=>{const p=state.position,a=y(s.candles[p.entryIndex].close),b=y(s.candles[state.index].close);return <g className="trade-mark"><line x1={x(p.entryIndex)} x2={x(state.index)} y1={a} y2={b} stroke={YOU} strokeWidth="1.5" strokeDasharray="4 3" strokeOpacity=".7"/><circle className="live-dot" cx={x(p.entryIndex)} cy={a} r="5.5" fill={YOU} stroke="#101114"/><Tag x0={x(p.entryIndex)} y0={a-15} text={`YOU BOUGHT ${p.kind} ${short(s,p.entryIndex)}`} color={YOU}/></g>})():null}
+  {state.trades.map((t,i)=>{const a=y(s.candles[t.entryIndex].close),b=y(s.candles[t.exitIndex].close),won=t.pnl>=0?UP:DOWN;return <g key={i} className="trade-mark"><line x1={x(t.entryIndex)} x2={x(t.exitIndex)} y1={a} y2={b} stroke={YOU} strokeWidth="1.5" strokeDasharray="4 3"/><circle cx={x(t.entryIndex)} cy={a} r="5.5" fill={YOU} stroke="#101114"/><rect x={x(t.exitIndex)-5} y={b-5} width="10" height="10" fill={won} stroke="#101114"/></g>})}
+  {state.position?(()=>{const p=state.position,a=y(s.candles[p.entryIndex].close),b=y(s.candles[state.index].close);return <g className="trade-mark"><line x1={x(p.entryIndex)} x2={x(state.index)} y1={a} y2={b} stroke={YOU} strokeWidth="1.5" strokeDasharray="4 3" strokeOpacity=".7"/><circle className="live-dot" cx={x(p.entryIndex)} cy={a} r="5.5" fill={YOU} stroke="#101114"/></g>})():null}
  </svg>;
 }
 /** The reveal chart: the same candles with the indicators Meeple used and every trade it made. */
