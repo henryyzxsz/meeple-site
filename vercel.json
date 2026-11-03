@@ -114,6 +114,11 @@
       "permanent": false
     },
     {
+      "source": "/lab",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/meet",
       "destination": "/",
       "permanent": false

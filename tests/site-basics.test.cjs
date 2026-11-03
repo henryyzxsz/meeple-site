@@ -49,7 +49,9 @@ test("internal links on public pages all lead somewhere", () => {
 
 test("redirects lead somewhere and retire the old puzzle pages", () => {
   for (const r of vercel.redirects) assert.ok(exists(r.destination), r.source);
-  for (const old of ["/about", "/disclosures", "/how-to-play", "/play"]) assert.ok(vercel.redirects.some(r => r.source === old), old);
+  for (const old of ["/about", "/disclosures", "/how-to-play", "/play", "/lab", "/meet", "/intro"]) assert.ok(vercel.redirects.some(r => r.source === old), old);
+  // The retired pages are gone from dist/, so their old addresses only work through these redirects.
+  for (const gone of ["play", "about", "disclosures", "how-to-play", "lab", "meet"]) assert.ok(!fs.existsSync(path.join(dist, gone + ".html")), gone);
 });
 
 test("HTTPS is forced and security headers are set on every page", () => {

@@ -3,15 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "dev": "node scripts/preview.cjs",
     "build": "node build-replay.mjs",
-    "dev": "python3 scripts-preview.py",
-    "test": "npm run test:replay",
-    "typecheck": "./ui-build/node_modules/.bin/tsc -p tsconfig.replay.json",
-    "fetch-sessions": "node scripts/fetch-sessions.mjs",
-    "setup:replay": "npm ci --prefix ui-build",
-    "test:replay": "node scripts/test-replay.mjs",
-    "build:legacy": "vite build",
-    "test:legacy": "vitest run"
+    "test": "node scripts/test.mjs",
+    "typecheck": "node ui-build/node_modules/typescript/bin/tsc -p tsconfig.replay.json",
+    "setup": "npm ci --prefix ui-build",
+    "images": "node scripts/make-brand-images.mjs",
+    "fetch-sessions": "node scripts/fetch-sessions.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -23,10 +21,6 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1",
-    "@types/node": "^26.6.6",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.5"
+    "@playwright/test": "^1.64.1"
   }
 }

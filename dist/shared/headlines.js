@@ -1,5 +1,5 @@
-// Shared by the homepage and /lab: analyst-rating headlines (upgrades, price targets, Buy/Sell ratings) read like
-// advice, so neither page shows them next to the crew's reads. Plain script so /lab (no bundler) can load it too.
+// Filters analyst-rating headlines (upgrades, price targets, Buy/Sell ratings) out of the site's news, because they
+// read like advice. A plain script, loaded by the home page before its main bundle.
 (function (g) {
   var RATING = /\b(maintains|reiterates|initiates|upgrades?|downgrades?|price target|raises (?:pt|target)|lowers (?:pt|target)|outperform|underperform|overweight|underweight|equal[- ]weight|strong buy|(?:buy|sell|hold|neutral) rating|rating)\b/i;
   // Some feeds send hex codes like &#x2019; for punctuation. Turn them back into characters before they're shown.
