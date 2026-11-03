@@ -79,6 +79,49 @@ html{overflow-x:clip}
 .m-head h2,.m-numbers h2,.m-final h2{font-size:clamp(44px,7.4vw,96px);line-height:.98;letter-spacing:-.05em;font-weight:700}
 .m-head p:not(.m-eyebrow){max-width:760px;margin-top:22px!important;color:#b9bec8;font-size:clamp(17px,1.9vw,21px);line-height:1.5}
 
+/* The campaign: Make it make sense. */
+.m-pillars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.m-pillar{padding:30px 28px;border:1px solid var(--m-line);border-radius:22px;background:radial-gradient(80% 60% at 0% 0%,#f4b66b1c,transparent 60%),linear-gradient(160deg,#16191f,#0e1014);transition:transform .3s cubic-bezier(.2,.7,.2,1),border-color .3s ease}
+.m-pillar:hover{transform:translateY(-6px);border-color:#f4b66b66}
+.m-pnum{display:block;color:var(--m-amber);font:600 14px "IBM Plex Mono",monospace;letter-spacing:.1em}
+.m-pillar h3{margin:16px 0 10px!important;font-size:clamp(24px,2.4vw,30px);letter-spacing:-.03em;line-height:1.1}
+.m-pillar p{color:#c1c5cf;font-size:17px;line-height:1.55}
+
+/* Options in sixty seconds */
+.m-learn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.m-learn li{padding:26px;border:1px solid var(--m-line);border-radius:22px;background:#0f1115}
+.m-learn svg{display:block;width:100%;height:84px;margin-bottom:18px}
+.m-learn h3{margin:10px 0 8px!important;font-size:24px;letter-spacing:-.03em}
+.m-learn p{color:#c1c5cf;font-size:16px;line-height:1.6}
+.m-c-up{color:var(--m-up)}.m-c-down{color:var(--m-down)}
+.m-up-line,.m-down-line,.m-win,.m-lose{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:200;stroke-dashoffset:200;transition:stroke-dashoffset 1.3s cubic-bezier(.4,.1,.2,1) .25s}
+.m-up-line,.m-win{stroke:var(--m-up)}.m-down-line,.m-lose{stroke:var(--m-down)}
+.m-up-arrow{fill:var(--m-up)}.m-down-arrow{fill:var(--m-down)}
+.m-up-arrow,.m-down-arrow{opacity:0;transition:opacity .3s ease 1.4s}
+.m-learn .in .m-up-line,.m-learn .in .m-down-line,.m-learn .in .m-win,.m-learn .in .m-lose,.m-learn li.in path{stroke-dashoffset:0}
+.m-learn li.in .m-up-arrow,.m-learn li.in .m-down-arrow{opacity:1}
+.m-zero{stroke:#ffffff26;stroke-dasharray:3 4}.m-learn svg text{fill:#868d99;font:500 10px "IBM Plex Mono",monospace}
+.m-math{display:flex;align-items:baseline;justify-content:center;gap:10px;height:84px;margin-bottom:18px;font:600 clamp(22px,2.4vw,30px) "IBM Plex Mono",monospace;color:#c7cbd3}
+.m-math i{color:#868d99;font-style:normal}.m-math b{color:var(--m-amber);text-shadow:0 0 24px #f4b66b55}
+
+/* Jargon, translated: cards that flip over to show what a word means. */
+.m-jargon{margin-top:clamp(56px,9vh,96px)}
+.m-jhead{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:22px}
+.m-jhead h3{font-size:clamp(30px,3.6vw,46px);letter-spacing:-.04em}.m-jhead p{color:var(--m-sub);font-size:16px}
+.m-terms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.m-term{position:relative;min-height:150px;padding:0;border:0;background:none;color:var(--m-ink);font:inherit;text-align:left;cursor:pointer;perspective:900px}
+.m-front,.m-back{position:absolute;inset:0;display:flex;padding:22px 24px;border:1px solid var(--m-line);border-radius:18px;-webkit-backface-visibility:hidden;backface-visibility:hidden;transition:transform .6s cubic-bezier(.2,.7,.2,1),border-color .3s ease,box-shadow .3s ease,visibility 0s linear .3s}
+.m-front{align-items:flex-end;justify-content:space-between;background:linear-gradient(160deg,#16191f,#0e1014);font-size:clamp(24px,2.4vw,30px);font-weight:700;letter-spacing:-.03em}
+.m-front::after{content:"↻";content:"↻"/"";color:var(--m-sub);font-size:18px;font-weight:500;transition:transform .3s ease}
+.m-back{align-items:center;background:linear-gradient(160deg,#1a2233,#10141c);border-color:#79a8ff55;color:#dfe6f5;font-size:16px;line-height:1.5;transform:rotateY(180deg);visibility:hidden}
+.m-term:hover .m-front{border-color:#79a8ff66;box-shadow:0 20px 40px -24px #000,0 0 30px -14px #79a8ff66}.m-term:hover .m-front::after{transform:rotate(-90deg)}
+.m-term:active{transform:scale(.98)}
+.m-term.flip .m-front{transform:rotateY(-180deg);visibility:hidden}
+.m-term.flip .m-back{transform:rotateY(0);visibility:visible;transition-delay:0s,0s,0s,0s}
+.m-term:not(.flip) .m-front{transition-delay:0s,0s,0s,0s}
+.m-honest{max-width:680px;margin:28px auto 0!important;color:#9da3ae;font-size:16px;text-align:center}
+.m-center{display:flex;justify-content:center;margin-top:24px}
+
 /* The game, told step by step while the screen stays in view. */
 .m-story{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:start}
 .m-frame{position:sticky;top:calc(84px + 6vh);border:1px solid #ffffff1c;border-radius:16px;background:#0d0f13;overflow:hidden;box-shadow:0 40px 90px -40px #000,0 0 70px -30px #3d69e666}
@@ -178,7 +221,7 @@ html{overflow-x:clip}
 .rv{transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0) * 90ms)}
 .m-js .rv:not(.in){opacity:0;transform:translateY(34px)}
 
-@media (max-width:1000px){.m-books{grid-template-columns:repeat(2,minmax(0,1fr))}.m-minds{grid-template-columns:repeat(2,minmax(0,1fr))}.m-rail{display:none}}
+@media (max-width:1000px){.m-pillars,.m-learn{grid-template-columns:minmax(0,1fr)}.m-terms{grid-template-columns:repeat(2,minmax(0,1fr))}.m-books{grid-template-columns:repeat(2,minmax(0,1fr))}.m-minds{grid-template-columns:repeat(2,minmax(0,1fr))}.m-rail{display:none}}
 @media (max-width:800px){
  .m-home{margin-top:-23px}
  /* On phones the screen stays put and plays the three steps by itself, with every step readable below it. */
@@ -193,7 +236,7 @@ html{overflow-x:clip}
  .m-views b{flex-basis:100%;margin-left:0}
  .m-tile{min-height:0}
 }
-@media (max-width:560px){.m-minds,.m-books{grid-template-columns:minmax(0,1fr)}.m-screen{border-radius:12px}.m-bar .m-chip,.m-live{display:none}.m-hero h1{font-size:clamp(46px,14vw,64px)}.m-sec,.m-statement,.m-numbers{padding-left:16px;padding-right:16px}}
+@media (max-width:560px){.m-terms{grid-template-columns:minmax(0,1fr)}.m-term{min-height:132px}.m-jhead{flex-direction:column;gap:4px}.m-minds,.m-books{grid-template-columns:minmax(0,1fr)}.m-screen{border-radius:12px}.m-bar .m-chip,.m-live{display:none}.m-hero h1{font-size:clamp(46px,14vw,64px)}.m-sec,.m-statement,.m-numbers{padding-left:16px;padding-right:16px}}
 
 @media (prefers-reduced-motion:reduce){
  .m-home *,.m-home *::before,.m-home *::after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}

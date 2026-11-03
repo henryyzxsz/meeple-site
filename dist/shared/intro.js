@@ -143,7 +143,11 @@
     var t = document.getElementById(id); if (!t) return;
     window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 90, behavior: reduce() ? "auto" : "smooth" });
   }
-  home.addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) { e.preventDefault(); go(b.getAttribute("data-go")); } });
+  home.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-go]"); if (b) { e.preventDefault(); go(b.getAttribute("data-go")); return; }
+    // Jargon cards flip to show the plain-English meaning, and flip back on a second tap.
+    var term = e.target.closest(".m-term"); if (term) { var open = term.classList.toggle("flip"); term.setAttribute("aria-expanded", String(open)); }
+  });
   var ticking = false;
   function onScroll() {
     ticking = false;
