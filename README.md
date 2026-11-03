@@ -48,6 +48,10 @@ No eligible real quote recording is published yet. The site explicitly falls bac
 `dist/shared/site-extras.js` and `.css` load on every page. They hold the cookie banner, the Vercel Web Analytics loader (only runs after Accept), form error messages, and the phone text sizes.
 
 - Pages: `dist/privacy.html`, `dist/terms.html` and `dist/404.html`. Vercel shows `404.html` for unknown addresses.
+- Home page: the intro lives in the `#home` section of `dist/index.html`, styled by `dist/shared/intro.css` and run by `intro.js`. `/meet` and `/intro` redirect to `/`. Its buttons scroll with JavaScript instead of `#` links, because the site switches sections by the address hash. The old home elements the main script writes to (`playsample`, `herotalk`, `hometoday`, `homeagents`, `homerecord`) stay in a hidden block; removing them would crash the script. The hero chart is a drawn illustration, not market data, and says so. The example trade card is a real replay from Nov 2, 2026.
+- Shared look: `dist/shared/cinema.css` and `cinema.js` load last on every public page and give the whole site one look: graphite with soft glows, big headings, rounded panels, pill buttons, a blurred sticky header, scroll reveals and pointer glow on cards.
+- Menu: Home, Play, Dashboard, News, About on every page. Disclosures, Privacy, Terms and Versions are in the footers. The bot page's menu comes from a list in `assets/shell-brain-*.js`.
+- Fonts: only Space Grotesk and IBM Plex Mono, both open source under the SIL Open Font License. Don't add system font names such as `-apple-system`, `system-ui`, `ui-monospace`, `SFMono-Regular` or `Menlo`; on Apple devices they load Apple's own fonts.
 - Search and sharing: `dist/robots.txt`, `dist/sitemap.xml`, and the tags in each page's `<head>`. If a public page is added, add it to the sitemap too.
 - Images: run `node scripts/make-brand-images.mjs` to redraw the icons and `dist/og-image.jpg`.
 - Security headers and redirects: `vercel.json`. `/about`, `/disclosures` and `/how-to-play` redirect because those older pages describe a retired puzzle.

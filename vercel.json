@@ -109,6 +109,16 @@
       "permanent": false
     },
     {
+      "source": "/intro",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/meet",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/privacy-policy",
       "destination": "/privacy",
       "permanent": true

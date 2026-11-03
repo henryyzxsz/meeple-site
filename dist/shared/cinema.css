@@ -1,0 +1,84 @@
+/* Meeple's shared look, loaded last on every page so the whole site matches the home page:
+   deep graphite with soft glows, big tight headings, rounded panels, pill buttons, a blurred sticky header, and motion on every control.
+   Only the site's own open-source fonts are used: Space Grotesk and IBM Plex Mono. */
+:root{--c-bg:#08090b;--c-ink:#f4f5f7;--c-sub:#a1a6b1;--c-line:#ffffff17;--c-blue:#79a8ff;--c-amber:#f4b66b;--c-lav:#b8aeeb;--c-panel:linear-gradient(160deg,#15181e,#0e1014);--c-ease:cubic-bezier(.2,.7,.2,1)}
+html{overflow-x:clip;background:var(--c-bg)}
+body{background:var(--c-bg)!important;font-family:"Space Grotesk",sans-serif}
+/* Soft colored light behind every page. */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(50% 40% at 15% 0%,#3d69e622,transparent 70%),radial-gradient(40% 35% at 90% 10%,#f4b66b12,transparent 70%),radial-gradient(60% 50% at 50% 110%,#b8aeeb10,transparent 70%)}
+
+/* One header everywhere: sticky, translucent and blurred. */
+body>header,.site-nav,.x-top,body>.top{position:sticky!important;top:0;z-index:40;background:#08090bcc!important;border-bottom:1px solid #ffffff12!important;-webkit-backdrop-filter:saturate(1.5) blur(16px);backdrop-filter:saturate(1.5) blur(16px)}
+body>header nav button,.site-nav nav a,.x-top nav a{position:relative;color:var(--c-sub)!important;transition:color .2s ease}
+body>header nav button:hover,.site-nav nav a:hover,.x-top nav a:hover{color:var(--c-ink)!important}
+.site-nav nav a::after,.x-top nav a::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:2px;border-radius:2px;background:var(--c-blue);transform:scaleX(0);transition:transform .25s var(--c-ease)}
+.site-nav nav a:hover::after,.x-top nav a:hover::after,.site-nav nav a[aria-current=page]::after{transform:scaleX(1)}
+.site-nav nav a[aria-current=page],body>header nav button.active{color:var(--c-ink)!important}
+body>header nav button.active{border-color:var(--c-blue)!important}
+.site-nav,.x-top{min-height:81px;box-sizing:border-box}
+/* The same logo and menu size on every page. */
+.x-top .x-brand,.site-nav .site-brand{display:inline-flex!important;align-items:center;gap:10px;font-size:25px!important;font-weight:700!important;letter-spacing:-1.2px!important}
+.x-brand i,.site-brand i{font-size:32px}
+body>header nav button,.site-nav nav a,.x-top nav a{font-size:14px!important}
+.x-toc a{text-decoration:none!important}
+.nav-sample{border-radius:999px!important;font-family:"IBM Plex Mono",monospace!important}
+/* The site's news strip is hidden on the home page, where the intro takes the whole screen. */
+body:has(#home:not(.hidden)) .crawl{display:none}
+.crawl{background:#0b0c0f!important;border-color:#ffffff10!important}
+
+/* Headings */
+.sechead h1,.arena-heading h1,.x-doc h1,.x-lost h1,body>main>.enter h1,#playtitle{font-size:clamp(44px,6.2vw,88px)!important;line-height:.96!important;letter-spacing:-.05em!important;font-weight:700;background:linear-gradient(180deg,#fff 35%,#9aa3b5);-webkit-background-clip:text;background-clip:text;color:transparent!important;padding-bottom:.06em}
+.sechead p,.arena-heading p,body>main>.enter p.muted{font-size:clamp(16px,1.6vw,19px)!important;line-height:1.55!important;color:#b9bec8!important;max-width:760px}
+.sectitle h2,.panel h2,.mind h2,.last-session h2,.x-doc h2{letter-spacing:-.035em!important}
+.sectitle h2{font-size:clamp(28px,3.4vw,42px)!important}
+.mind h2{font-size:clamp(32px,4vw,52px)!important}
+.eyebrow:not(.muted),.x-eyebrow{color:var(--c-amber)!important;font-family:"IBM Plex Mono",monospace!important;letter-spacing:.14em!important}
+
+/* Panels and cards: rounded glass on graphite. */
+.panel,.card,.chart-panel,.order-panel,.last-session,.mind,.arena>.trade-log,.bot-sealed,.x-short,.nd-card,.nd-panel,.result-dialog,.setpanel{border-radius:20px!important;border-color:var(--c-line)!important;background:var(--c-panel)!important;box-shadow:0 30px 70px -45px #000}
+.result-dialog{border:1px solid var(--c-line)!important}
+.card,.nd-card{position:relative;transition:transform .3s var(--c-ease),border-color .3s ease,box-shadow .3s ease}
+.card::before,.nd-card::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(55% 55% at var(--mx,30%) var(--my,0%),#79a8ff26,transparent 70%);opacity:0;transition:opacity .3s ease;pointer-events:none}
+.card:hover,.nd-card:hover{transform:translateY(-4px);border-color:#79a8ff55!important;box-shadow:0 30px 60px -30px #000,0 0 40px -18px #79a8ff55}
+.card:hover::before,.nd-card:hover::before{opacity:1}
+.chip,.sample-badge,.setup-tag,.nd-chip,.nd-pill{border-radius:999px!important}
+.desk-stats div,.mind-score div,.last-score div,.plan-grid div,.check-list>div,.thesis,.option-ticket{border-radius:14px!important;border-color:var(--c-line)!important}
+
+/* Buttons: pills with a light sweep, a lift on hover and a press on click. */
+.btn,.x-btn{border-radius:999px!important;min-height:44px;font-family:"Space Grotesk",sans-serif!important;font-weight:600!important;box-shadow:none!important;transition:transform .2s var(--c-ease),box-shadow .2s ease,background-color .2s ease,border-color .2s ease,filter .2s ease!important}
+.btn.primary,.x-primary,.desk-buy .btn.buy-call{position:relative;overflow:hidden}
+.btn.primary,.x-primary{background:var(--c-blue)!important;border-color:var(--c-blue)!important;color:#08090b!important}
+.btn.primary::after,.x-primary::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,#ffffff70 50%,transparent 70%);transform:translateX(-130%);transition:transform .6s ease;animation:none!important}
+.btn:hover:not(:disabled),.x-btn:hover{transform:translateY(-2px)}
+.btn.primary:hover:not(:disabled),.x-primary:hover{box-shadow:0 10px 34px #79a8ff55!important}
+.btn.primary:hover::after,.x-primary:hover::after{transform:translateX(130%)}
+.btn:active:not(:disabled),.x-btn:active{transform:scale(.96)!important;transition-duration:60ms!important}
+.desk-buy .btn{border-radius:16px!important}
+.btn:focus-visible,.x-btn:focus-visible,body>header nav button:focus-visible,.site-nav a:focus-visible{outline:2px solid var(--c-blue)!important;outline-offset:3px}
+
+/* Footers */
+.sitefoot,.site-foot,body>.foot,.x-foot{background:transparent!important;border-top:1px solid #ffffff12!important}
+.sitefoot a,.site-foot a,body>.foot a,.x-foot a{transition:color .2s ease}
+.sitefoot a:hover,.site-foot a:hover,body>.foot a:hover,.x-foot a:hover{color:var(--c-blue)!important}
+
+/* Phones: the menu sits on its own row on every page, and all five items fit. */
+@media (max-width:750px){
+ body>header nav button{font-size:13px!important;padding-left:4px!important;padding-right:4px!important}
+ .x-top .x-brand,.site-nav .site-brand{font-size:22px!important}
+}
+@media (max-width:520px){
+ .x-top{flex-wrap:wrap;row-gap:4px;padding-top:12px;padding-bottom:6px}
+ .x-top nav{display:flex!important;order:3;width:100%;justify-content:space-between;gap:8px;margin:0;padding:6px 0}
+ .x-top nav a{font-size:13px!important}
+}
+/* Read by screen readers, not shown. */
+.cx-vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* The bot page uses the same header as the other pages; its own drawer menu is retired. */
+.cx-bot>.top,.cx-bot .drawer,.cx-bot .scrim{display:none!important}
+
+/* Things rise into view as you scroll, only once the script runs, so nothing stays hidden if it fails. */
+.cx-rv{transition:opacity .8s var(--c-ease),transform .8s var(--c-ease)}
+.cx-js .cx-rv:not(.cx-in){opacity:0;transform:translateY(26px)}
+
+@media (prefers-reduced-motion:reduce){.cx-rv,.card,.nd-card,.btn,.x-btn{transition:none!important}.cx-js .cx-rv:not(.cx-in){opacity:1;transform:none}.card:hover,.nd-card:hover,.btn:hover,.x-btn:hover{transform:none}}
+:root[data-motion=reduced] .cx-rv{transition:none!important}:root[data-motion=reduced] .cx-js .cx-rv:not(.cx-in),:root[data-motion=reduced].cx-js .cx-rv:not(.cx-in){opacity:1;transform:none}

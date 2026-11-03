@@ -1,1 +1,1 @@
-import"./modulepreload-polyfill-P2Xu9kJm.js";/* empty css              */import{n as e,r as t}from"./shell-brain-0adfeb3b9c.js";e({play:!0}),t(document.querySelectorAll(`.demo`));
+import"./modulepreload-polyfill-P2Xu9kJm.js";/* empty css              */import{n as e,r as t}from"./shell-brain-d65a884c0b.js";e({play:!0}),t(document.querySelectorAll(`.demo`));
