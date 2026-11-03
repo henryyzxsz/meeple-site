@@ -66,8 +66,30 @@ test('Meeple cannot see the future: changing later candles never changes earlier
   const again = runSymbol('QQQ', changed, {}).plays[0];
   for (const k of ['entryIndex', 'exitIndex', 'kind', 'entryPrice', 'exitPrice', 'pnl']) assert.equal(again[k], p[k]);
 });
-test('every Meeple trade names its playbook and has four views with one job each', () => {
-  for (const p of run.plays) { assert.ok(['Gap and Go', 'Level Break', 'Opening Range Break', 'VWAP Reclaim'].includes(p.setup)); assert.deepEqual(p.checks.map(c => c.job), ['Trend', 'Momentum', 'Setup and risk', 'Volume']); assert.ok(p.checks.every(c => c.text && c.detail)); }
+test('every Meeple trade names its playbook and has six views with one job each', () => {
+  for (const p of run.plays) { assert.ok(['Gap and Go', 'Level Break', 'Opening Range Break', 'VWAP Reclaim'].includes(p.setup)); assert.deepEqual(p.checks.map(c => c.job), ['Trend', 'Momentum', 'Setup and risk', 'Volume', 'Other indexes', 'Big picture']); assert.ok(p.checks.every(c => c.text && c.detail)); }
+});
+test('every Meeple trade explains its thesis, its plan and what happened', () => {
+  for (const p of run.plays) {
+    const t = p.thesis; assert.ok(t.summary && t.invalidation && !/undefined|NaN/.test(t.summary + t.invalidation + p.review));
+    assert.equal(t.conviction.agree, p.checks.filter(c => c.ok).length); assert.equal(t.conviction.of, 6);
+    assert.ok(t.plan.cost > 0 && t.plan.risk >= 0 && t.plan.reward >= 0);
+    assert.ok(p.story.every(e => e.index > p.entryIndex && e.index <= p.exitIndex && e.text));
+  }
+});
+test('an overstretched RSI is called overstretched, not weak', () => {
+  const p = run.plays.find(x => x.checks[1].detail && Number(x.checks[1].detail.match(/RSI ([\d.]+)/)[1]) > 75 && x.kind === 'CALL');
+  if (p) assert.match(p.checks[1].text, /overstretched/);
+});
+test('a skipped signal says why, in words', () => {
+  const five = brain.enrich(brain.fiveMinute(bars)), price = (b, kind, side) => (side === 'buy' ? 2 : 1.9), alone = brain.trade(five, price, 5000);
+  const against = alone[0].kind === 'CALL' ? -1 : 1, peer = new Map(five.map(b => [b.time, { c: b.vwap + against, vwap: b.vwap }]));
+  const pass = brain.scan(five, price, 5000, [peer, peer]).passes.find(x => x.bar === alone[0].entryBar);
+  assert.ok(pass); assert.ok(pass.reasons.some(r => r.includes('neither of the other two indexes agreed')));
+});
+test('VWAP Reclaim waits for a trend strong enough to follow', () => {
+  const five = brain.enrich(brain.fiveMinute(bars)), price = (b, kind, side) => (side === 'buy' ? 2 : 1.9);
+  for (const p of brain.trade(five, price, 5000).filter(x => x.setup === 'VWAP Reclaim')) assert.ok(five[p.entryBar].adx >= 20);
 });
 test('Meeple stays inside the budget and its results add up', () => {
   for (const p of run.plays) { assert.ok(p.entryPrice * p.contracts * 100 <= 2100); assert.ok(Math.abs(p.pnl - (p.exitPrice - p.entryPrice) * p.contracts * 100) < 0.01); }
@@ -105,6 +127,16 @@ test('option prices behave: calls rise with price, puts fall, and time adds valu
 test('the prior close uses the official daily close when there is one', () => {
   const s = buildSession('QQQ', bars, run, scene.day, scene.hour, { '2026-10-29': 503.21 });
   assert.equal(s.levels.find(l => l.label === 'Prior close').price, 503.21);
+});
+test('the replay API turns away made-up scene names before doing any work', async () => {
+  const handler = require('../api/replay');
+  for (const scene of ['x'.repeat(30), 'SPY-2026-11-02-10&cachebust=1', '../../etc', 'BTC-2026-11-02-10']) {
+    const res = { headers: {}, code: 0, body: '', setHeader(k, v) { this.headers[k] = v; }, status(c) { this.code = c; return this; }, end(b) { this.body = b; } };
+    await handler({ method: 'GET', query: { scene } }, res);
+    assert.equal(res.code, 400, scene); assert.equal(res.headers['cache-control'], 'no-store');
+  }
+  const res = { setHeader() {}, status(c) { this.code = c; return this; }, end() {} };
+  await handler({ method: 'POST', query: {} }, res); assert.equal(res.code, 405);
 });
 test('refuses an hour with no Meeple trade', () => {
   assert.throws(() => buildSession('QQQ', bars, run, '2026-10-29', 15));

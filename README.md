@@ -26,7 +26,7 @@ Open http://localhost:4173. The local static preview supports the mock game; Ver
 - `build-replay.mjs`: builds the replay into `dist/assets/` and updates its fingerprint in `dist/challenge.html`.
 - `ui-build/`: isolated replay dependencies with a lockfile.
 - `api/arena.js`: read-only private Blob catalog and recorded session reader.
-- `lib/brain.js`: Meeple's replay strategy: Gap and Go, Level Break, Opening Range Break and VWAP Reclaim on closed 5-minute bars, taken only when the other two indexes agree. It never sees later candles. The game features the hours it made money and tells players that.
+- `lib/brain.js`: Meeple's replay strategy: Gap and Go, Level Break, Opening Range Break and VWAP Reclaim on closed 5-minute bars, taken only when the other two indexes agree. VWAP Reclaim also needs ADX of at least 20. Each trade carries six views (trend, momentum, setup and risk, volume, other indexes, big picture), a written thesis with its plan in dollars, and a review after the exit. Signals it skipped are kept with the reasons. It never sees later candles. The game features the hours it made money and tells players that.
 - `api/replay.js`, `lib/replay.js`: builds `/challenge` scenes from the recent hours that strategy traded on SPY, QQQ and IWM, using real 1-minute candles and simulated option prices.
 - `api/markets.js`, `lib/markets.js`: index levels, the VIX and year-to-date moves for the News tab, from Yahoo Finance with FRED as an end-of-day fallback. No keys.
 - `dist/shared/news-desk.js`, `dist/shared/news-desk.css`: the News tab. Edit these directly.
@@ -51,6 +51,9 @@ No eligible real quote recording is published yet. The site explicitly falls bac
 - Search and sharing: `dist/robots.txt`, `dist/sitemap.xml`, and the tags in each page's `<head>`. If a public page is added, add it to the sitemap too.
 - Images: run `node scripts/make-brand-images.mjs` to redraw the icons and `dist/og-image.jpg`.
 - Security headers and redirects: `vercel.json`. `/about`, `/disclosures` and `/how-to-play` redirect because those older pages describe a retired puzzle.
+- Content Security Policy: also in `vercel.json`. Browsers only run scripts from this site, plus the inline scripts listed by fingerprint. If you edit an inline `<script>` in a page, `npm test` fails and prints the new `sha256-…` value to put in `script-src`. Fonts may come from Google Fonts; everything else must come from this site.
+- Dependencies: `package.json` pins `zod` to a fixed version through `overrides`, because `@vercel/blob` pulls in an older one with a known issue. Run `npm audit --omit=dev` before deploying.
+- `/api/replay` only accepts real scene names, so made-up values can't skip the CDN cache.
 - Spam: `api/request.js` has a hidden field, a minimum fill time, a same-site check and a limit of 5 requests per visitor every 10 minutes. The limit lives in memory, so each server instance counts separately.
 - Analytics need Web Analytics turned on in the Vercel project.
 

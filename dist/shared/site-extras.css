@@ -81,5 +81,6 @@ body.x-has-cookie{padding-bottom:170px}
   .eyebrow,.chip,.btn,.btn small,.track a,.track b,.crawlnote,.footlegal,.footlegal b,.tiny,.go,.go i,th,td,p.muted,label small,
   .nd-meta,.nd-meta b,.nd-tags span,.nd-range,.nd-legal,.nd-legal span,.nd-live span,.nd-status,.nd-pill,.nd-gaugekey span,.nd-num small,.nd-panelhead span,.nd-card small,
   .foot,.foot b,.foot a,.foot span,.foot .x-link,.drawer .eyebrow,fieldset legend,
-  .site-foot,.site-foot a,.site-foot .x-link,.site-nav a,.nav-sample,.sample-badge,.chart-legend span,.chart-heading span,.last-score span,.desk-stats span,.nd-also small,.nd-zone,.replay-progress span,.text-button,.setup-tag{font-size:12px!important;letter-spacing:.02em}
+  .site-foot,.site-foot a,.site-foot .x-link,.site-nav a,.nav-sample,.sample-badge,.chart-legend span,.chart-heading span,.last-score span,.desk-stats span,.nd-also small,.nd-zone,.replay-progress span,.text-button,.setup-tag,
+  .replay-table small,.mind-score span,.conviction span,.conviction small,.plan-grid dt,.check-list small,.mind-passes small,.pane-tabs span{font-size:12px!important;letter-spacing:.02em}
 }

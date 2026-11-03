@@ -1,9 +1,10 @@
 export type Kind = 'CALL' | 'PUT';
-export interface Candle {minute:number;time:number;timeStr:string;open:number;high:number;low:number;close:number;vwap?:number;ema9?:number;ema21?:number;rsi?:number;callPrice:number;putPrice:number;callBid?:number;callAsk?:number;putBid?:number;putAsk?:number}
+export interface Candle {minute:number;time:number;timeStr:string;open:number;high:number;low:number;close:number;vwap?:number;ema9?:number;ema21?:number;rsi?:number;macd?:number;adx?:number;callPrice:number;putPrice:number;callBid?:number;callAsk?:number;putBid?:number;putAsk?:number}
 export interface Level {label:string;price:number}
 export interface Check {voice:string;job:string;ok:boolean;text:string;detail:string}
-export interface Play {setup:string;strike:number;kind:Kind;entryIndex:number;exitIndex:number;contracts:number;entryPrice:number;exitPrice:number;pnl:number;reason:string;stopLevel:number;targetLevel:number;checks:Check[]}
-export interface Pass {index:number;kind:Kind;checks:Check[]}
+export interface Thesis {conviction:{agree:number;of:number;level:string};plan:{risk:number;reward:number;cost:number;rr:number};summary:string;invalidation:string}
+export interface Play {setup:string;strike:number;kind:Kind;entryIndex:number;exitIndex:number;contracts:number;entryPrice:number;exitPrice:number;pnl:number;reason:string;stopLevel:number;targetLevel:number;entryLevel?:number;exitLevel?:number;best?:number;checks:Check[];thesis?:Thesis;story?:{index:number;text:string}[];review?:string}
+export interface Pass {index:number;setup:string;kind:Kind;reasons:string[];checks:Check[]}
 export interface Session {id:string;name:string;plays?:Play[];passes?:Pass[];dataSource:'mock'|'recorded'|'simulated';description:string;underlying:string;dateLabel:string;initialCapital:number;maxBudget?:number;contracts:number;multiplier:number;startIndex:number;execution:'sample-price'|'bid-ask';feed?:'indicative'|'opra';strike?:number;levels?:Level[];callContract?:string;putContract?:string;bot:{kind:Kind;entryIndex:number;exitIndex:number;entryPrice?:number;exitPrice?:number;contracts?:number;pnl?:number;entryTime?:string;exitTime?:string;result?:string;reason?:string};candles:Candle[]}
 export interface Brackets {stopPct:number|null;targetPct:number|null}
 export interface Trade {kind:Kind;entryIndex:number;exitIndex:number;entryPrice:number;exitPrice:number;contracts:number;pnl:number;reason:'manual'|'session close'|'stop loss'|'take profit'}

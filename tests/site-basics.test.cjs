@@ -58,6 +58,22 @@ test("HTTPS is forced and security headers are set on every page", () => {
   assert.match(rule.headers.find(h => h.key === "Strict-Transport-Security").value, /max-age=\d{8,}/);
 });
 
+test("the content security policy only runs this site's own scripts", () => {
+  const csp = vercel.headers.find(h => h.source === "/(.*)").headers.find(h => h.key === "Content-Security-Policy").value;
+  const part = name => (csp.split(";").map(s => s.trim()).find(s => s.startsWith(name + " ")) || "").split(/\s+/).slice(1);
+  assert.deepEqual(part("default-src"), ["'self'"]);
+  assert.ok(!part("script-src").some(s => s === "'unsafe-inline'" || s === "'unsafe-eval'" || s.startsWith("http")), "scripts come only from this site");
+  for (const d of ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"]) assert.ok(csp.includes(d), d);
+  // An inline script is only allowed by its exact fingerprint, so editing one means updating vercel.json too.
+  const crypto = require("node:crypto");
+  for (const f of fs.readdirSync(dist).filter(f => f.endsWith(".html")))
+    for (const m of read(f).matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+      const hash = `'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`;
+      assert.ok(part("script-src").includes(hash), `${f} has an inline script the policy would block. Add ${hash} to script-src in vercel.json.`);
+    }
+  for (const f of allFiles(dist).filter(f => /\.(html|js)$/.test(f))) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /\son(click|load|error|submit)\s*=\s*["']/i, `${path.basename(f)} uses an inline event handler`);
+});
+
 test("no secrets or http links are served to browsers", () => {
   const banned = [/APCA_[A-Z_]*/, /BLOB_READ_WRITE/, /\bsk-[A-Za-z0-9]{16,}/, /\bghp_[A-Za-z0-9]{20,}/, /\bPK[A-Z0-9]{18}\b/, /process\.env/];
   for (const file of allFiles(dist).filter(f => /\.(html|js|css|json)$/.test(f))) {
