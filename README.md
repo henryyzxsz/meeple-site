@@ -1,3 +1,7 @@
+## Fast rounds
+
+The signed-in game offers 60-, 90- and 120-market-minute sessions. Normal playback reveals a 1-minute candle each second; 2 and 5 candles/second are optional. The server ends at the selected window. Candle movement is an animated OHLC reconstruction, not recorded tick data.
+
 ## Connected game update — November 4, 2026
 
 The Play page now uses Supabase for Google sign-in, historical sessions, server-priced options/spreads, account results and daily unlocks. The welcome animation and site styling remain unchanged. See [BACKEND.md](BACKEND.md) for the contract and remaining limitations. `components/MeepleChallenge.tsx` is the fixed guest demo; `components/ConnectedChallenge.tsx` is the signed-in game. Only the public Supabase browser key is bundled. Brokerage secrets and strategy execution remain on Supabase.

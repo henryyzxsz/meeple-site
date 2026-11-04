@@ -1,3 +1,5 @@
+> Fast-session update: choose 60, 90 or 120 market minutes. Normal speed is 60× market time (one 1-minute candle per second); 120× and 300× are optional. The server ends at the selected window, not the rest of the day. Animated candle paths are visual reconstructions within the revealed OHLC range and do not set fill prices.
+
 # Meeple backend connection — November 4, 2026
 
 Design and cinematic ownership stays with Claude. Latest website base: GitHub `henryyzxsz/meeple-site`, commit `bf108f669d6299ec50edb4c87350e88c61e2602a`, now live at https://themeeple.vercel.app. The Play page now connects to Supabase through components/ConnectedChallenge.tsx and meeple-client.ts, retaining the existing site styles.
@@ -10,7 +12,7 @@ Supabase project https://eiakzdguykdioacednlz.supabase.co hosts the private mark
 
 | action | Other input | Result |
 | --- | --- | --- |
-| setup | index: SPY / QQQ / IWM | Date, pricing disclosure, startTimes, durations 30/60/90, speeds 1/2/5 |
+| setup | index: SPY / QQQ / IWM | Date, pricing disclosure, startTimes, durations 60/90/120, speeds 60/120/300 |
 | start | index, startIndex, durationMinutes, speed, requestId | New active game, abandoning the account's prior active game |
 | state | gameId | Current server-timed state; advances due decisions |
 | order | gameId, requestId, legs | Server-priced order; one or two legs |
@@ -24,9 +26,9 @@ Example order legs: `[{"contract":"SPY261103C00753000","side":"buy","quantity":1
 
 Both balances start at $10,000. Positions are a contract-to-signed-quantity map, and trades contain contract, side, quantity, price and historical timestamp. An active response contains revealed candles, current quotes, the player's ledger and rule-based Brain thoughts. It withholds Meeple's trades and equity. `comparisonAvailable` becomes true after finish. Keep the user's performance above the comparison button labeled **See how you did against Meeple**. Timeout/abandon return `redirect: /404`.
 
-Poll `state` while playing; five-second polling is adequate for this prototype. Display data returned by the server rather than advancing a local account ledger. Speed is selected before start, with no pause. The server uses wall time regardless of browser tab activity. Trading actions alone reset the one-hour idle timer.
+Poll `state` while playing; one-second polling is used for this prototype. Display data returned by the server rather than advancing a local account ledger. Speed is selected before start, with no pause. The server uses wall time regardless of browser tab activity. Trading actions alone reset the one-hour idle timer.
 
-With a signed-in Supabase client, call `rpc('meeple_catalog')` to list published index metadata and `rpc('meeple_my_summary')` for own saved results, lifetime totals and today's unlocked indexes. Users cannot call private state/score-writing RPCs. The first full-day completion per index per Eastern day is saved; later practice cannot overwrite it. Early finish does not consume the saved completion. Wins in practice can still unlock that index until midnight Eastern.
+With a signed-in Supabase client, call `rpc('meeple_catalog')` to list published index metadata and `rpc('meeple_my_summary')` for own saved results, lifetime totals and today's unlocked indexes. Users cannot call private state/score-writing RPCs. The first completed session per index per Eastern day is saved; later practice cannot overwrite it. Early finish does not consume the saved completion. Wins in practice can still unlock that index until midnight Eastern.
 
 ## Pricing and strategy disclosures
 
