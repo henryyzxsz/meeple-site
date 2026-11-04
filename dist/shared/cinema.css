@@ -92,6 +92,7 @@ body:has(#home:not(.hidden)) .crawl{display:none}
 /* Phones: the menu sits on its own row on every page, and every item fits. */
 @media (max-width:750px){
  body>header nav button{font-size:13px!important;padding-left:4px!important;padding-right:4px!important}
+ body>header nav{gap:0!important;justify-content:space-between;width:100%}
  .x-top .x-brand,.site-nav .site-brand,body>header .brand{font-size:22px!important}
 }
 @media (max-width:520px){

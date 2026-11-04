@@ -26,16 +26,25 @@
       (function run(t) { var k = Math.min((t - t0) / 800, 1); show(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(run); })(t0);
     });
   }
-  function spark(list, up) {
-    var lo = Math.min.apply(null, list), hi = Math.max.apply(null, list), span = hi - lo || 1;
-    var pts = list.map(function (v, i) { return (i / (list.length - 1) * 200).toFixed(1) + ' ' + (44 - (v - lo) / span * 40).toFixed(1); }).join('L');
-    return '<svg viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path class="nd-draw" pathLength="1" vector-effect="non-scaling-stroke" d="M' + pts + '" fill="none" stroke="var(--' + (up ? 'up' : 'down') + ')" stroke-width="2"/></svg>';
+  // Today's line: real 5-minute prices placed by time from 9:30 to 4:00, against a dashed line at the previous close.
+  // Mid-session the line stops where the day is, like a broker's chart. Without intraday data, no line is drawn.
+  function daySpark(q) {
+    var d = q.day;
+    if (!d) return '<p class="nd-noday">Today’s chart is unavailable right now.</p>';
+    var vals = d.pts.map(function (p) { return p[1]; }).concat(d.base), lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), span = hi - lo || 1;
+    var x = function (f) { return (f * 200).toFixed(1); }, y = function (v) { return (44 - (v - lo) / span * 40).toFixed(1); };
+    var line = 'M' + d.pts.map(function (p) { return x(p[0]) + ' ' + y(p[1]); }).join('L'), first = d.pts[0], last = d.pts[d.pts.length - 1];
+    var tone = q.chg_pct >= 0 ? 'up' : 'down';
+    return '<svg class="nd-wipe" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ' + y(d.base) + 'H200" stroke="var(--dim)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" opacity=".7"/>' +
+      '<path d="' + line + 'L' + x(last[0]) + ' ' + y(d.base) + 'L' + x(first[0]) + ' ' + y(d.base) + 'Z" fill="var(--' + tone + ')" opacity=".1"/>' +
+      '<path vector-effect="non-scaling-stroke" d="' + line + '" fill="none" stroke="var(--' + tone + ')" stroke-width="2"/></svg>' +
+      '<div class="nd-dayaxis"><span>9:30</span><span>- - previous close</span><span>4:00</span></div>';
   }
   function indexCard(q, i) {
     var hilo = q.hi ? '<span class="nd-range">Day range ' + num(q.lo, 2) + ' to ' + num(q.hi, 2) + '</span>' : '';
     return '<article class="nd-card" style="--i:' + i + '"><div class="nd-cardtop"><h2>' + esc(q.name) + '</h2><span class="nd-pill ' + dir(q.chg_pct) + '">' + arrow(q.chg_pct) + ' ' + signed(q.chg_pct) + '</span></div>' +
       '<div class="nd-level" data-to="' + q.px + '" data-dp="2">' + num(q.px, 2) + '</div>' + hilo +
-      '<div class="nd-spark">' + spark(q.spark, q.ytd_pct >= 0) + '</div><div class="nd-ytd"><span>Year to date</span><b class="' + dir(q.ytd_pct) + '">' + signed(q.ytd_pct) + '</b></div></article>';
+      '<div class="nd-spark">' + daySpark(q) + '</div><div class="nd-ytd"><span>Year to date</span><b class="' + dir(q.ytd_pct) + '">' + signed(q.ytd_pct) + '</b></div></article>';
   }
   function vixZone(v) { return v < 15 ? ['Calm', 'Traders expect a quiet market.'] : v < 20 ? ['Normal', 'Traders expect ordinary ups and downs.'] : v < 30 ? ['Nervous', 'Traders expect bigger swings than usual.'] : ['High fear', 'Traders expect very large swings.']; }
   function vixCard(q, i) {
