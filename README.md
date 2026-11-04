@@ -1,3 +1,7 @@
+## Connected game update — November 4, 2026
+
+The Play page now uses Supabase for Google sign-in, historical sessions, server-priced options/spreads, account results and daily unlocks. The welcome animation and site styling remain unchanged. See [BACKEND.md](BACKEND.md) for the contract and remaining limitations. `components/MeepleChallenge.tsx` is the fixed guest demo; `components/ConnectedChallenge.tsx` is the signed-in game. Only the public Supabase browser key is bundled. Brokerage secrets and strategy execution remain on Supabase.
+
 # Meeple
 
 **Make it make sense.** Meeple is our trading brain: a quant prototype that reads the market and makes decisions the way we do, then explains each one in plain English. Visitors can learn alongside it, or trade a real market hour with practice money and try to beat it.

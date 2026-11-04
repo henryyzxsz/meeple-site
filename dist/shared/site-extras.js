@@ -7,7 +7,7 @@
   var analyticsOn = false;
 
   function startAnalytics() {
-    if (analyticsOn || isLocal) return;
+    if (analyticsOn || isLocal || location.pathname === '/challenge' || location.pathname === '/challenge.html') return;
     analyticsOn = true;
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     var s = document.createElement("script");
@@ -36,7 +36,7 @@
     b.id = "x-cookie";
     b.className = "x-cookie";
     b.setAttribute("aria-label", "Cookie choices");
-    b.innerHTML = '<p class="x-cookie-title">Your privacy, your call</p><p>Your game progress stays in this browser. With your OK, we also count visits with private analytics. <a href="/privacy#cookies">Privacy Policy</a></p>' +
+    b.innerHTML = '<p class="x-cookie-title">Your privacy, your call</p><p>Guest demo trades are not saved. Signed-in game results are saved to your account. With your OK, we count visits on other pages with private analytics. <a href="/privacy#cookies">Privacy Policy</a></p>' +
       '<div class="x-cookie-btns"><button type="button" class="x-btn" data-choice="declined">Decline</button><button type="button" class="x-btn x-primary" data-choice="accepted">Accept</button></div>';
     b.addEventListener("click", function (e) {
       var v = e.target.getAttribute && e.target.getAttribute("data-choice");

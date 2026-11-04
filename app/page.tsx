@@ -1,4 +1,4 @@
-import MeepleChallenge from "@/components/MeepleChallenge";
+import MeepleChallenge from "@/components/ConnectedChallenge";
 
 export default function Home() {
   return (

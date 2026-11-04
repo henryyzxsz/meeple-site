@@ -22,8 +22,8 @@ function Labels({labels}:{labels:Label[]}) {
  return <>{placed.map((l,i)=><g key={i} className="trade-tag"><line x1={l.x} x2={l.x} y1={l.at+7} y2={LANES[l.row]-10} stroke={l.color} strokeOpacity=".35" strokeDasharray="2 3"/><rect x={l.cx-l.w/2} y={LANES[l.row]-10} width={l.w} height={16} rx="4" fill="#ffffff" stroke={l.color} strokeOpacity=".7"/><text x={l.cx} y={LANES[l.row]+2} textAnchor="middle" fill={l.color} fontSize="10" fontWeight="600">{l.text}</text></g>)}</>;
 }
 const short=(s:Session,i:number)=>s.candles[i].timeStr.replace(/ [AP]M/,'');
-const scale=(s:Session,upto:number)=>{const seen=s.candles.slice(0,upto+1),n=s.candles.length,lo=Math.min(...seen.map(c=>Math.min(c.low,c.vwap??c.low))),hi=Math.max(...seen.map(c=>Math.max(c.high,c.vwap??c.high))),pad=Math.max((hi-lo)*.08,.1),bottom=lo-pad,top=hi+pad;return {seen,bottom,top,y:(p:number)=>250-(p-bottom)/(top-bottom)*205,x:(i:number)=>48+i/(n-1)*815,w:Math.max(1.5,Math.min(16,560/n)),every:Math.max(1,Math.ceil(n/7))}};
-function Candles({s,upto,axis=294}:{s:Session;upto:number;axis?:number}) {
+const scale=(s:Session,upto:number)=>{const seen=s.candles.slice(0,upto+1),n=s.candles.length,lo=Math.min(...seen.map(c=>Math.min(c.low,c.vwap??c.low))),hi=Math.max(...seen.map(c=>Math.max(c.high,c.vwap??c.high))),pad=Math.max((hi-lo)*.08,.1),bottom=lo-pad,top=hi+pad;return {seen,bottom,top,y:(p:number)=>250-(p-bottom)/(top-bottom)*205,x:(i:number)=>48+i/Math.max(1,n-1)*815,w:Math.max(1.5,Math.min(16,560/n)),every:Math.max(1,Math.ceil(n/7))}};
+export function Candles({s,upto,axis=294}:{s:Session;upto:number;axis?:number}) {
  const {seen,bottom,top,y,x,w,every}=scale(s,upto);
  return <>
   {[0,1,2,3,4].map(i=>{const p=bottom+(top-bottom)*i/4;return <g key={i}><line x1="42" x2="875" y1={y(p)} y2={y(p)} stroke="#e2e6ee" strokeDasharray="3 6"/><text x="888" y={y(p)+4} fill="#5f6776" fontSize="11">{p.toFixed(2)}</text></g>})}
@@ -134,14 +134,8 @@ function Game({session:s,scenes,scene,bestOnly,last,onScene}:{session:Session;sc
   <dialog ref={dialog} className="result-dialog" aria-labelledby="replay-result-title" onCancel={()=>setShowResult(false)} onClose={()=>{if(state.done)setShowResult(false)}}><div className="result-symbol">{outcome==='win'?'↗':outcome==='tie'?'＝':'◇'}</div><h2 id="replay-result-title">{headline}</h2>{outcome==='sat out'?<p>You have to make a trade to beat Meeple.</p>:null}<div className="head-to-head"><div><span>YOU</span><strong>{pct(result)}</strong></div><span>VS</span><div><span>MEEPLE</span><strong>{pct(botReturn)}</strong></div></div><div className="result-actions"><button className="btn primary" onClick={reveal}>See how Meeple played it →</button><button className="btn" onClick={copy}>Copy result</button><button className="text-button" onClick={reset}>Play again</button></div><p role="status">{shared}</p><small>Practice money only</small></dialog>
  </div>;
 }
-export default function MeepleChallenge(){
- const [session,setSession]=useState<Session|null>(null),[scenes,setScenes]=useState<Scene[]>([]),[scene,setScene]=useState(''),[bestOnly,setBestOnly]=useState(false),[last,setLast]=useState<Last|null>(null),[error,setError]=useState(false),[retry,setRetry]=useState(0),loaded=useRef('');
- useEffect(()=>{if(scene&&scene===loaded.current)return;const controller=new AbortController();setError(false);
- async function load(){
-  try{const response=await fetch('/api/replay'+(scene?'?scene='+encodeURIComponent(scene):''),{signal:controller.signal});if(response.ok){const data=await response.json();loaded.current=data.scene;setBestOnly(!!data.bestOnly);setLast(data.last??null);setScenes(data.scenes);setSession(validateSession(data.session));setScene(data.scene);return}}catch(e){if(controller.signal.aborted)throw e}
-  const response=await fetch('/sessions/sample-001.json',{signal:controller.signal});if(!response.ok)throw Error('Session unavailable');setSession(validateSession(await response.json()));
- }
- load().catch(e=>{if(e.name!=='AbortError')setError(true)});return()=>controller.abort()
- },[retry,scene]);
- return session?<Game key={session.id} session={session} scenes={scenes} scene={scene} bestOnly={bestOnly} last={last} onScene={id=>{if(id!==scene){setSession(null);setScene(id)}}}/>:<div className="arena loading" role="status">{error?<><h1>Game unavailable.</h1><p>Please try loading it again.</p><button className="btn primary" onClick={()=>setRetry(x=>x+1)}>Retry</button></>:<p>Loading the scene…</p>}</div>;
+export default function MeepleDemo(){
+ const [session,setSession]=useState<Session|null>(null),[error,setError]=useState(false);
+ useEffect(()=>{const controller=new AbortController();fetch('/sessions/sample-001.json',{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Demo unavailable');return r.json()}).then(data=>setSession(validateSession({...data,initialCapital:10000}))).catch(e=>{if(e.name!=='AbortError')setError(true)});return()=>controller.abort()},[]);
+ return session?<Game session={session} scenes={[]} scene="demo" bestOnly={false} last={null} onScene={()=>{}}/>:<div className="arena loading" role="status">{error?'Demo unavailable. Please reload.':'Loading the demo…'}</div>;
 }
