@@ -1,3 +1,7 @@
+## Active game opponent
+
+New games run Meeple’s active replay profile on the server. It uses completed-candle signals, explains its entry/wait decisions, and reveals its actual fills after the game. This is separate from Grok’s Alpaca paper bot. Existing runs keep their original strategy version.
+
 ## Fast rounds
 
 The signed-in game offers 60-, 90- and 120-market-minute sessions. Normal playback reveals a 1-minute candle each second; 2 and 5 candles/second are optional. The server ends at the selected window. Candle movement is an animated OHLC reconstruction, not recorded tick data.

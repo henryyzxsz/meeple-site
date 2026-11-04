@@ -1,3 +1,5 @@
+> Active opponent update: new runs use meeple-game-active-v2, a game-only profile using closed five-minute opening-range breaks, VWAP reclaims/rejections, trend continuation and reversals. Entries budget at most 5% of Meeple equity and use the same server ledger and available contracts as the player. Old runs remain pinned to v1. The live/paper Alpaca bot is unchanged. The strategy may still wait when no setup or suitable contract exists.
+
 > Fast-session update: choose 60, 90 or 120 market minutes. Normal speed is 60× market time (one 1-minute candle per second); 120× and 300× are optional. The server ends at the selected window, not the rest of the day. Animated candle paths are visual reconstructions within the revealed OHLC range and do not set fill prices.
 
 # Meeple backend connection — November 4, 2026
