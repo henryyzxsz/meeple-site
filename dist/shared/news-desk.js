@@ -26,19 +26,36 @@
       (function run(t) { var k = Math.min((t - t0) / 800, 1); show(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(run); })(t0);
     });
   }
-  // Today's line: real 5-minute prices placed by time from 9:30 to 4:00, against a dashed line at the previous close.
-  // Mid-session the line stops where the day is, like a broker's chart. Without intraday data, no line is drawn.
+  // Today's line: one smooth curve from yesterday's close through the day's real 5-minute prices to the latest level,
+  // so a down day starts high and ends low. It is scaled to the day's own range, so real moves look like moves, and the
+  // day's high and low are always kept, so a spike stays a spike. Mid-session it stops where the day is. No data, no line.
   function daySpark(q) {
     var d = q.day;
     if (!d) return '<p class="nd-noday">Today’s chart is unavailable right now.</p>';
-    var vals = d.pts.map(function (p) { return p[1]; }).concat(d.base), lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), span = hi - lo || 1;
-    var x = function (f) { return (f * 200).toFixed(1); }, y = function (v) { return (44 - (v - lo) / span * 40).toFixed(1); };
-    var line = 'M' + d.pts.map(function (p) { return x(p[0]) + ' ' + y(p[1]); }).join('L'), first = d.pts[0], last = d.pts[d.pts.length - 1];
-    var tone = q.chg_pct >= 0 ? 'up' : 'down';
-    return '<svg class="nd-wipe" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ' + y(d.base) + 'H200" stroke="var(--dim)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" opacity=".7"/>' +
-      '<path d="' + line + 'L' + x(last[0]) + ' ' + y(d.base) + 'L' + x(first[0]) + ' ' + y(d.base) + 'Z" fill="var(--' + tone + ')" opacity=".1"/>' +
-      '<path vector-effect="non-scaling-stroke" d="' + line + '" fill="none" stroke="var(--' + tone + ')" stroke-width="2"/></svg>' +
-      '<div class="nd-dayaxis"><span>9:30</span><span>- - previous close</span><span>4:00</span></div>';
+    var BUCKETS = 36, raw = d.pts, vals = raw.map(function (p) { return p[1]; });
+    var top = Math.max.apply(null, vals), bottom = Math.min.apply(null, vals), picks = [];
+    for (var b = 0; b < BUCKETS; b++) {
+      var inB = raw.filter(function (p) { return p[0] >= b / BUCKETS && (p[0] < (b + 1) / BUCKETS || (b === BUCKETS - 1 && p[0] <= 1)); });
+      if (!inB.length) continue;
+      var peak = inB.filter(function (p) { return p[1] === top || p[1] === bottom; })[0];
+      picks.push(peak || inB[inB.length - 1]);
+    }
+    var last = raw[raw.length - 1];
+    if (picks[picks.length - 1] !== last) picks.push(last);
+    // Yesterday's close sits just before the open, so the gap at 9:30 shows too.
+    var pts = [[0, d.base]].concat(picks.map(function (p) { return [0.03 + p[0] * 0.97, p[1]]; }));
+    var all = pts.map(function (p) { return p[1]; }), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), span = hi - lo || 1;
+    var xy = pts.map(function (p) { return [p[0] * 200, 50 - (p[1] - lo) / span * 44]; });
+    var f = function (n) { return n.toFixed(1); }, line = 'M' + f(xy[0][0]) + ' ' + f(xy[0][1]);
+    for (var i = 0; i < xy.length - 1; i++) {
+      var p0 = xy[i - 1] || xy[i], p1 = xy[i], p2 = xy[i + 1], p3 = xy[i + 2] || p2;
+      var c1y = Math.min(53, Math.max(3, p1[1] + (p2[1] - p0[1]) / 6)), c2y = Math.min(53, Math.max(3, p2[1] - (p3[1] - p1[1]) / 6));
+      line += 'C' + f(p1[0] + (p2[0] - p0[0]) / 6) + ' ' + f(c1y) + ' ' + f(p2[0] - (p3[0] - p1[0]) / 6) + ' ' + f(c2y) + ' ' + f(p2[0]) + ' ' + f(p2[1]);
+    }
+    var tone = q.chg_pct >= 0 ? 'up' : 'down', id = 'ndg-' + q.id, end = xy[xy.length - 1];
+    return '<svg class="nd-wipe" viewBox="0 0 200 56" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--' + tone + ')" stop-opacity=".22"/><stop offset="1" stop-color="var(--' + tone + ')" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="' + line + 'L' + f(end[0]) + ' 56L0 56Z" fill="url(#' + id + ')"/>' +
+      '<path vector-effect="non-scaling-stroke" d="' + line + '" fill="none" stroke="var(--' + tone + ')" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
   function indexCard(q, i) {
     var hilo = q.hi ? '<span class="nd-range">Day range ' + num(q.lo, 2) + ' to ' + num(q.hi, 2) + '</span>' : '';
