@@ -22,6 +22,17 @@ test("a real request is saved, without the IP address or timing", async () => {
   assert.strictEqual(saved.length, before + 1);
   assert.strictEqual(saved.at(-1).email, "sam@example.com");
   assert.ok(!("elapsed" in saved.at(-1)) && !JSON.stringify(saved.at(-1)).includes("10.0.0."));
+  assert.strictEqual(saved.at(-1).kind, "access");
+});
+
+test("messages from the contact page are saved and marked as contact", async () => {
+  const r = await send({ ...good, kind: "contact", experience: "Feedback", why: "Loved the reveal." });
+  assert.strictEqual(r.body.ok, true);
+  assert.strictEqual(saved.at(-1).kind, "contact");
+  assert.strictEqual(saved.at(-1).why, "Loved the reveal.");
+  // Anything else a visitor puts in "kind" is stored as an access request.
+  await send({ ...good, kind: "<script>" });
+  assert.strictEqual(saved.at(-1).kind, "access");
 });
 
 test("bots filling the hidden field or finishing instantly think it worked, but nothing is saved", async () => {

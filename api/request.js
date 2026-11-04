@@ -1,4 +1,4 @@
-// POST /api/request: a visitor asks for access to the Meeple model. Saved privately to Vercel Blob; nothing is public.
+// POST /api/request: a visitor asks for access to the Meeple model, or sends a message from /contact. Saved privately to Vercel Blob; nothing is public.
 const { put } = require("@vercel/blob");
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const MIN_FILL_MS = 1500, WINDOW_MS = 10 * 60 * 1000, MAX_PER_WINDOW = 5;
@@ -32,7 +32,7 @@ module.exports = async (req, res) => {
   const at = new Date().toISOString();
   const id = at.replace(/[:.]/g, "-") + "-" + Math.random().toString(36).slice(2, 8);
   try {
-    await put(`requests/${id}.json`, JSON.stringify({ at, name, email, experience: exp, why, version: "v1", ua: clean(req.headers["user-agent"], 200) }, null, 2),
+    await put(`requests/${id}.json`, JSON.stringify({ at, kind: b.kind === "contact" ? "contact" : "access", name, email, experience: exp, why, version: "v1", ua: clean(req.headers["user-agent"], 200) }, null, 2),
       { access: "private", contentType: "application/json", addRandomSuffix: false });
     return res.status(200).end(JSON.stringify({ ok: true, id }));
   } catch (e) {

@@ -120,7 +120,7 @@
   });
 
   function start() {
-    document.querySelectorAll("form#reqform, form#wait").forEach(setupForm);
+    document.querySelectorAll("form#reqform, form#wait, form#contactform").forEach(setupForm);
     var choice = read();
     if (choice === "accepted") startAnalytics();
     if (!choice) showBanner();

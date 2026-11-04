@@ -6,7 +6,7 @@ const path = require("node:path");
 const root = path.join(__dirname, ".."), dist = path.join(root, "dist");
 const read = f => fs.readFileSync(path.join(dist, f), "utf8");
 const vercel = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
-const PUBLIC_PAGES = { "/": "index.html", "/challenge": "challenge.html", "/bot": "bot.html", "/privacy": "privacy.html", "/terms": "terms.html" };
+const PUBLIC_PAGES = { "/": "index.html", "/home": "home.html", "/challenge": "challenge.html", "/bot": "bot.html", "/contact": "contact.html", "/privacy": "privacy.html", "/terms": "terms.html" };
 const allFiles = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? allFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 const exists = url => {
   const clean = url.split(/[?#]/)[0];
@@ -82,7 +82,7 @@ test("no secrets or http links are served to browsers", () => {
     const t = fs.readFileSync(file, "utf8");
     for (const re of banned) assert.ok(!re.test(t), `${path.relative(dist, file)} has ${re}`);
   }
-  for (const file of ["index.html", "challenge.html", "privacy.html", "terms.html", "404.html"]) assert.ok(!/(?:src|href)="http:\/\//.test(read(file)), file);
+  for (const file of [...Object.values(PUBLIC_PAGES), "404.html"]) assert.ok(!/(?:src|href)="http:\/\//.test(read(file)), file);
 });
 
 test("analytics only start after a yes", () => {
@@ -91,8 +91,28 @@ test("analytics only start after a yes", () => {
   assert.match(js, /if \(choice === "accepted"\) startAnalytics\(\)/);
 });
 
-test("the home page shows straight away, with no flash of the old boardroom", () => {
+test("the welcome page leads to Home, and its Product tabs cover every part of the site", () => {
   const t = read("index.html");
+  assert.ok(t.includes('href="/home"'), "a way into Home");
+  for (const tab of ["meeple", "dashboard", "news", "about", "contact"]) {
+    assert.ok(t.includes(`id="w-tab-${tab}"`) && t.includes(`id="w-panel-${tab}"`), tab + " tab");
+    assert.ok(t.includes(`data-tab="${tab}"`), tab + " in the Product menu");
+  }
+  assert.ok(!/outthink/i.test(t + read("home.html")), "the old slogan is gone");
+  // Links saved before Home moved, such as /#news, are sent on to /home#news.
+  assert.ok(t.includes('src="/shared/old-links.js"'));
+  assert.match(read("shared/old-links.js"), /location\.replace\("\/home" \+ location\.hash\)/);
+});
+
+test("the contact form saves its messages through the existing request endpoint", () => {
+  const t = read("contact.html");
+  assert.ok(t.includes('id="contactform"') && t.includes('name="email"') && t.includes('name="why"') && t.includes('name="website"'));
+  assert.match(read("shared/site-extras.js"), /form#contactform/);
+  assert.match(read("shared/contact.js"), /fetch\("\/api\/request"/);
+});
+
+test("the home page shows straight away, with no flash of the old boardroom", () => {
+  const t = read("home.html");
   assert.match(t, /<section class="intro hidden">/);
   assert.match(t, /<div id="boardroom" class="hidden">/);
   assert.match(t, /<section id="home" class="hidden sec"><script>[^<]*classList\.remove\("hidden"\)<\/script>/);

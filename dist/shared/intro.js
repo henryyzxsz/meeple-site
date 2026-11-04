@@ -8,7 +8,7 @@
   var reduce = function () { return matchMedia("(prefers-reduced-motion: reduce)").matches || root.getAttribute("data-motion") === "reduced"; };
   var shown = function () { return !section || !section.classList.contains("hidden"); };
   root.classList.add("m-js");
-  var UP = "#80c4ae", DOWN = "#ef968a", BLUE = "#79a8ff", AMBER = "#f4b66b", LAV = "#b8aeeb";
+  var UP = "#489b80", DOWN = "#e86654", BLUE = "#4b8aff", AMBER = "#d0790f", LAV = "#9181e0";
 
   // Seeded, so the drawings look the same on every visit.
   function rng(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
@@ -41,7 +41,7 @@
       var want = range(), m = (want[1] - want[0]) * 0.12; lo += (want[0] - m - lo) * 0.08; hi += (want[1] + m - hi) * 0.08;
       var y = function (v) { return pad + (1 - (v - lo) / (hi - lo)) * (h - pad * 2 - 26); }, x = function (k) { return pad + (k - p) * cw; };
       ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = "#ffffff0d"; ctx.lineWidth = 1;
+      ctx.strokeStyle = "#1c21300c"; ctx.lineWidth = 1;
       for (var g = 1; g < 5; g++) { var gy = Math.round(pad + g * (h - pad * 2) / 5) + 0.5; ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
       // A running average and a fast average, for texture.
       var avg = [], ema = [], sum = 0, e = candles[0].c;
@@ -55,7 +55,7 @@
         ctx.shadowColor = col; ctx.shadowBlur = k > N - 4 ? 14 : 0;
         ctx.fillRect(cx - bw / 2, Math.min(y(c.o), y(c.c)), bw, Math.max(1.5, Math.abs(y(c.o) - y(c.c))));
         ctx.shadowBlur = 0;
-        ctx.fillStyle = "#ffffff12"; ctx.fillRect(cx - bw / 2, h - pad - c.v * 22, bw, c.v * 22);
+        ctx.fillStyle = "#1c213010"; ctx.fillRect(cx - bw / 2, h - pad - c.v * 22, bw, c.v * 22);
         ctx.globalAlpha = 1;
       });
       marks = marks.filter(function (mk) { return x(mk.at) > -40; });
@@ -66,7 +66,7 @@
         var label = mk.up ? "BUY CALL" : "BUY PUT", ty = mk.up ? my + 30 : my - 22;
         ctx.font = "600 12px 'IBM Plex Mono', monospace"; var tw = ctx.measureText(label).width + 18;
         mx = Math.min(Math.max(mx, tw / 2 + 6), w - tw / 2 - 6); // keep the label inside the frame
-        ctx.fillStyle = "#08090be6"; ctx.strokeStyle = col; ctx.lineWidth = 1;
+        ctx.fillStyle = "#f2f3f5e6"; ctx.strokeStyle = col; ctx.lineWidth = 1;
         if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(mx - tw / 2, ty - 14, tw, 22, 6); ctx.fill(); ctx.stroke(); } else { ctx.fillRect(mx - tw / 2, ty - 14, tw, 22); }
         ctx.fillStyle = col; ctx.textAlign = "center"; ctx.fillText(label, mx, ty + 2);
       });
@@ -106,8 +106,8 @@
     var el = function (tag, attrs, parent) { var n = document.createElementNS(NS, tag); for (var a in attrs) n.setAttribute(a, attrs[a]); (parent || svg).appendChild(n); return n; };
     var text = function (s, attrs, parent) { var n = el("text", attrs, parent); n.textContent = s; return n; };
     var mono = "IBM Plex Mono, monospace", base = el("g", {});
-    el("rect", { x: 26, y: 20, width: X(14) - 26, height: 258, fill: "#ffffff", "fill-opacity": ".03" }, base);
-    text("LOOK BACK", { x: 32, y: 16, fill: "#868d99", "font-size": 10, "font-family": mono }, base);
+    el("rect", { x: 26, y: 20, width: X(14) - 26, height: 258, fill: "#1f1f1f", "fill-opacity": ".03" }, base);
+    text("LOOK BACK", { x: 32, y: 16, fill: "#666d79", "font-size": 10, "font-family": mono }, base);
     list.forEach(function (c, k) {
       var col = c.c >= c.o ? UP : DOWN, g = el("g", {}, base);
       el("line", { x1: X(k), x2: X(k), y1: Y(c.h), y2: Y(c.l), stroke: col }, g);
@@ -115,16 +115,16 @@
     });
     // Until step three, the candles after the hidden line are covered, as in the game.
     var cover = el("g", { "class": "hide" });
-    el("rect", { x: X(30) + 6, y: 18, width: 600 - X(30), height: 264, fill: "#0d0f13" }, cover);
+    el("rect", { x: X(30) + 6, y: 18, width: 600 - X(30), height: 264, fill: "#f5f6f8" }, cover);
     el("line", { x1: X(30) + 6, x2: X(30) + 6, y1: 22, y2: 280, stroke: BLUE, "stroke-dasharray": "4 5" }, cover);
-    text("NEXT CANDLES HIDDEN", { x: X(30) + 16, y: 34, fill: "#868d99", "font-size": 10, "font-family": mono }, cover);
+    text("NEXT CANDLES HIDDEN", { x: X(30) + 16, y: 34, fill: "#666d79", "font-size": 10, "font-family": mono }, cover);
     var lay1 = el("g", { "class": "lay lay1" }), lay2 = el("g", { "class": "lay lay2" }), lay3 = el("g", { "class": "lay lay3" });
     [["Prior high", hi2 - 2.2], ["Today's open", list[14].o], ["Prior close", lo2 + 2.4]].forEach(function (lv) {
       el("line", { x1: 26, x2: 574, y1: Y(lv[1]), y2: Y(lv[1]), stroke: AMBER, "stroke-opacity": ".55" }, lay1);
       text(lv[0], { x: 570, y: Y(lv[1]) - 5, fill: AMBER, "font-size": 10, "text-anchor": "end", "font-family": mono }, lay1);
     });
-    var tag = function (s, x0, y0, col, parent) { var w = s.length * 6.4 + 14; el("rect", { x: x0 - w / 2, y: y0 - 11, width: w, height: 17, rx: 4, fill: "#08090b", stroke: col, "stroke-opacity": ".7" }, parent); text(s, { x: x0, y: y0 + 2, fill: col, "font-size": 10, "font-weight": 600, "text-anchor": "middle", "font-family": mono }, parent); };
-    var mark = function (k, col, parent, square) { var c = list[k]; return square ? el("rect", { x: X(k) - 5, y: Y(c.c) - 5, width: 10, height: 10, fill: col, stroke: "#08090b" }, parent) : el("circle", { cx: X(k), cy: Y(c.c), r: 6, fill: col, stroke: "#08090b" }, parent); };
+    var tag = function (s, x0, y0, col, parent) { var w = s.length * 6.4 + 14; el("rect", { x: x0 - w / 2, y: y0 - 11, width: w, height: 17, rx: 4, fill: "#f2f3f5", stroke: col, "stroke-opacity": ".7" }, parent); text(s, { x: x0, y: y0 + 2, fill: col, "font-size": 10, "font-weight": 600, "text-anchor": "middle", "font-family": mono }, parent); };
+    var mark = function (k, col, parent, square) { var c = list[k]; return square ? el("rect", { x: X(k) - 5, y: Y(c.c) - 5, width: 10, height: 10, fill: col, stroke: "#f2f3f5" }, parent) : el("circle", { cx: X(k), cy: Y(c.c), r: 6, fill: col, stroke: "#f2f3f5" }, parent); };
     el("line", { x1: X(19), x2: X(27), y1: Y(list[19].c), y2: Y(list[27].c), stroke: BLUE, "stroke-dasharray": "4 3" }, lay2);
     mark(19, BLUE, lay2); mark(27, UP, lay2, true);
     [[19, "BUY CALL", 0, BLUE], [27, "SOLD +", 1, UP]].forEach(function (t) { el("line", { x1: X(t[0]), x2: X(t[0]), y1: Y(list[t[0]].c) + 8, y2: t[2] ? 320 : 300, stroke: t[3], "stroke-opacity": ".35", "stroke-dasharray": "2 3" }, lay2); tag(t[1], X(t[0]), t[2] ? 330 : 308, t[3], lay2); });

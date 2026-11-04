@@ -1,7 +1,7 @@
 // The News tab: live index cards, the VIX, year-to-date moves and third-party headlines.
 // Plain script, like headlines.js. It only shows what /api/markets and /api/news return and never fills gaps with made-up numbers.
 (function () {
-  var REFRESH_MS = 60000, LIST_STEP = 12, LINE = { sp500: '#79a8ff', nasdaq: '#b8aeeb', dow: '#f4b66b' };
+  var REFRESH_MS = 60000, LIST_STEP = 12, LINE = { sp500: '#4b8aff', nasdaq: '#9181e0', dow: '#d0790f' };
   // Personal-finance letters and life advice share the same feeds, but they aren't market news.
   var NOT_MARKET = /\b(my|our) (husband|wife|spouse|son|daughter|kids|children|mother|father|mom|dad|parents|sister|brother|boyfriend|girlfriend|family|stepchildren)\b|\b(i|we)['’]m? ?(am|are|re)? ?in (my|our) \d0s\b|\bwe['’]re in our\b|\bi['’]m \d{2}\b|\bshould (i|we)\b|\bam i\b|\bwhere most people go wrong\b/i;
   var $ = function (id) { return document.getElementById(id); };
@@ -52,7 +52,7 @@
     var y = function (v) { return (H - 8 - (v - lo) / span * (H - 16)).toFixed(1); };
     var lines = series.map(function (s) { return '<path class="nd-draw" pathLength="1" vector-effect="non-scaling-stroke" d="M' + s.pct.map(function (v, i) { return (i / (s.pct.length - 1) * W).toFixed(1) + ' ' + y(v); }).join('L') + '" fill="none" stroke="' + LINE[s.q.id] + '" stroke-width="2"/>'; }).join('');
     var key = series.slice().sort(function (a, b) { return b.q.ytd_pct - a.q.ytd_pct; }).map(function (s) { return '<li><i style="background:' + LINE[s.q.id] + '"></i>' + esc(s.q.name) + '<b class="' + dir(s.q.ytd_pct) + '">' + signed(s.q.ytd_pct) + '</b></li>'; }).join('');
-    return '<svg class="nd-ytdchart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Year-to-date change for the S&amp;P 500, Nasdaq and Dow"><path d="M0 ' + y(0) + 'H' + W + '" stroke="#3a3f4a" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>' + lines + '</svg><ul class="nd-key">' + key + '</ul>';
+    return '<svg class="nd-ytdchart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Year-to-date change for the S&amp;P 500, Nasdaq and Dow"><path d="M0 ' + y(0) + 'H' + W + '" stroke="#282b33" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>' + lines + '</svg><ul class="nd-key">' + key + '</ul>';
   }
 
   function renderMarkets(m) {

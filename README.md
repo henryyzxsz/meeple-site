@@ -1,6 +1,6 @@
 # Meeple
 
-**Make it make sense.** Meeple is a campaign to make options and the stock market understandable for everyone. Visitors trade a real market hour with practice money, then see how Meeple, a rule-based trading bot, played the same hour and why, in plain English.
+**Make it make sense.** Meeple is our trading brain: a quant prototype that reads the market and makes decisions the way we do, then explains each one in plain English. Visitors can learn alongside it, or trade a real market hour with practice money and try to beat it.
 
 Live at https://themeeple.vercel.app. Older versions of the site, including the original green site, the retired puzzle pages and `/lab`, are kept on the [`past-versions`](https://github.com/henryyzxsz/meeple-site/tree/past-versions) branch and in this repository's history.
 
@@ -23,21 +23,25 @@ The preview serves `dist/` the way Vercel does, with the redirects and security 
 
 | Address | What it is | Where it lives |
 |---|---|---|
-| `/` | Home: the campaign and introduction, then Dashboard, News and About as sections of the same page | `dist/index.html` |
+| `/` | The welcome page: a short, cinematic introduction to Meeple, with a Product menu and tabs (Meeple, Dashboard, News, About us, Contact) that lead into Home | `dist/index.html` |
+| `/home` | Home: the campaign, options basics and the game walkthrough, then Dashboard, News and About as sections of the same page | `dist/home.html` |
 | `/challenge` | The game: trade an hour, then the reveal | `dist/challenge.html`, built from `components/` and `app/` |
 | `/bot` | The paper bot, live | `dist/bot.html` |
+| `/contact` | The contact form | `dist/contact.html` |
 | `/privacy`, `/terms` | The fine print | `dist/privacy.html`, `dist/terms.html` |
 | anything else | The 404 page | `dist/404.html` |
 
-The menu on every page is Home, Play, Dashboard, News, About. Disclosures, Privacy, Terms and Versions are in the footers. Old addresses (`/play`, `/about`, `/disclosures`, `/how-to-play`, `/lab`, `/meet`, `/intro`) redirect in `vercel.json`.
+The welcome page's header has only the Product menu and an Enter Meeple button. Every other page's menu is Home, Play, Dashboard, News, About, Contact, and its logo goes back to the welcome page. Disclosures, Privacy, Terms and Versions are in the footers. Old addresses (`/play`, `/about`, `/disclosures`, `/how-to-play`, `/lab`, `/meet`, `/intro`, `/dashboard`) redirect in `vercel.json`, and links saved before Home moved (such as `/#news`) are sent on to `/home#news` by `shared/old-links.js`.
 
 ### Frontend: `dist/`
 
 Vercel serves `dist/` as it is checked in; there is no site-wide build.
 
-- `index.html` with `assets/index-brain-*.js` and `assets/index-graphite-*.css`: the main site. Its sections switch by the address hash (`#scoreboard`, `#news`, `#about`), so links within Home scroll with JavaScript instead of using `#` links. The old home elements the main script writes to (`playsample`, `herotalk`, `hometoday`, `homeagents`, `homerecord`) stay in a hidden block; removing them would crash the script.
-- `shared/intro.css`, `shared/intro.js`: the Home page: the campaign, options basics, the flip cards, the game walkthrough and the scroll effects. The hero chart is a drawn illustration, not market data, and says so. The example trade card is a real replay from Nov 2, 2026.
-- `shared/cinema.css`, `shared/cinema.js`: one look for every page, loaded last: graphite with soft glows, big headings, rounded panels, pill buttons, a blurred sticky header, scroll reveals and a pointer glow on cards.
+- `index.html` with `shared/welcome.css` and `shared/welcome.js`: the welcome page: the hero, the scroll story, the six views around Meeple, the two ways in, and the Product tabs. It needs no data and loads no other script besides the cookie choice.
+- `home.html` with `assets/index-brain-*.js` and `assets/index-graphite-*.css`: the main site. Its sections switch by the address hash (`#scoreboard`, `#news`, `#about`), so links within Home scroll with JavaScript instead of using `#` links. The old home elements the main script writes to (`playsample`, `herotalk`, `hometoday`, `homeagents`, `homerecord`) stay in a hidden block; removing them would crash the script.
+- `shared/intro.css`, `shared/intro.js`: Home's top section: the campaign, options basics, the flip cards, the game walkthrough and the scroll effects. The hero chart is a drawn illustration, not market data, and says so. The example trade card is a real replay from Nov 2, 2026.
+- `shared/cinema.css`, `shared/cinema.js`: one look for every page, loaded last: calm daylight colors with soft glows, big headings, rounded white panels, dark pill buttons, a blurred sticky header, scroll reveals, a pointer glow on cards, and the Contact page layout.
+- `shared/contact.js`: sends the Contact form to `/api/request`.
 - `shared/site-extras.css`, `shared/site-extras.js`: the cookie banner, analytics that load only after Accept, form messages, and phone text sizes.
 - `shared/news-desk.*`, `shared/headlines.js`: the News section.
 - `shared/arena-desk.css`: the game's extra styles.
@@ -64,7 +68,7 @@ These run as Vercel functions. Keys live in Vercel's environment settings only.
 - `api/boardroom.js`, `lib/desk.js`, `lib/tapetwin.js`: the Dashboard's paper-account data. `lib/tapetwin.js` here is a stand-in; the real trade-picking logic is private and is never committed.
 - `api/paper-feed.js`: the paper bot snapshot for `/bot`, read from private Blob storage.
 - `api/arena.js`: recorded sessions from private Blob storage.
-- `api/request.js`: the access request form, with spam protection (a hidden field, a minimum fill time, a same-site check, and 5 requests per visitor every 10 minutes, counted per server instance).
+- `api/request.js`: the access request form on Versions and the Contact form (saved with `kind` set to `access` or `contact`), with spam protection (a hidden field, a minimum fill time, a same-site check, and 5 requests per visitor every 10 minutes, counted per server instance).
 - `backend-references.json`: where the backend files originally came from.
 
 ### Scripts and tests
@@ -76,6 +80,7 @@ These run as Vercel functions. Keys live in Vercel's environment settings only.
 
 ## Rules worth keeping
 
+- **Colors:** a calm, light palette: page `#f7f8fc`, ink `#1b2030`, secondary text `#535b6c`, blue `#2f62d6`, amber text `#985708`, green `#1f7a5c`, red `#b4433c`, with soft sky, peach, mint and lavender tints. Keep text at 4.5:1 contrast or better; the page audit checks it.
 - **Fonts:** only Space Grotesk and IBM Plex Mono, both open source under the SIL Open Font License. Don't add system font names such as `-apple-system`, `system-ui`, `ui-monospace`, `SFMono-Regular` or `Menlo`; on Apple devices they load Apple's own fonts.
 - **Security:** `vercel.json` sets HTTPS, security headers and a Content Security Policy. Browsers only run scripts from this site, plus inline scripts listed by fingerprint. If you edit an inline `<script>`, `npm test` fails and prints the new `sha256-…` value for `script-src`. `zod` is pinned through `overrides` because `@vercel/blob` pulls in an older one with a known issue; run `npm audit --omit=dev` before deploying. `/api/replay` only accepts real scene names.
 - **Honesty:** keep "simulated", "practice money" and "not investment advice" labels, label the featured scenes as Meeple's best trades, and keep the game strategy separate from the paper bot's record.
