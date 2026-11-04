@@ -74,3 +74,5 @@ html[data-motion=reduced] .trade-mark,html[data-motion=reduced] .live-dot,html[d
 @media(max-width:800px){.thesis{grid-template-columns:minmax(0,1fr)}.conviction{padding:0 0 12px;border-right:0;border-bottom:1px solid #dbdee3}.plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Holds the page open while the game loads, so the footer doesn't jump. */
 #replay-root{min-height:100vh}
+/* The setup panel must scroll away so it cannot cover the trade comparison. */
+.arena > .order-panel{position:static}
