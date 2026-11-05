@@ -1,0 +1,50 @@
+{
+  "description": "Synthetic inputs and outputs captured from the original Python trigger/ranking modules; no real trade logs.",
+  "cases": [
+    {
+      "input": {
+        "minute": 630,
+        "ret15": 0.2,
+        "early15": -0.3,
+        "fromOpen": -0.1,
+        "vwap": 0.2,
+        "rnd": 0.2
+      },
+      "expected": {
+        "trigger": "turn",
+        "kind": "call",
+        "score": 0.6536
+      }
+    },
+    {
+      "input": {
+        "minute": 690,
+        "ret15": -0.2,
+        "early15": 0.3,
+        "fromOpen": 0.1,
+        "vwap": -0.1,
+        "rnd": 0.2
+      },
+      "expected": {
+        "trigger": "turn",
+        "kind": "put",
+        "score": 0.6361
+      }
+    },
+    {
+      "input": {
+        "minute": 750,
+        "ret15": -0.08,
+        "early15": -0.08,
+        "fromOpen": -0.2,
+        "vwap": 0.01,
+        "rnd": 0.2
+      },
+      "expected": {
+        "trigger": "level",
+        "kind": "call",
+        "score": 0.6001
+      }
+    }
+  ]
+}

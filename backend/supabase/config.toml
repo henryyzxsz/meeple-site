@@ -1,0 +1,13 @@
+project_id = "meeple"
+
+[functions.alpaca-check]
+# The function validates a server secret key itself. Browser publishable keys
+# and signed-in user tokens are not sufficient for this administrator tool.
+verify_jwt = false
+
+[functions.alpaca-import]
+verify_jwt = false
+
+[functions.game]
+# The handler verifies every account token through Supabase Auth.
+verify_jwt = false

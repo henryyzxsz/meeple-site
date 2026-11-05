@@ -1,0 +1,17 @@
+{
+  "name": "meeple-supabase-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Meeple game rules, historical-data importer and Supabase server functions",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build:functions": "node scripts/build-functions.cjs",
+    "check:functions": "node scripts/build-functions.cjs --check"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

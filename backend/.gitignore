@@ -1,0 +1,6 @@
+node_modules/
+diagnostics/
+.env*
+!.env.example
+supabase/.temp/
+supabase/.branches/
