@@ -1,3 +1,5 @@
+New here? Open [START-HERE.md](START-HERE.md) first, then [WHERE-EVERYTHING-IS.md](WHERE-EVERYTHING-IS.md) for which folder is the website, the game rules, and the database.
+
 ## Active game opponent
 
 New games run Meeple’s active replay profile on the server. It uses completed-candle signals, explains its entry/wait decisions, and reveals its actual fills after the game. This is separate from Grok’s Alpaca paper bot. Existing runs keep their original strategy version.

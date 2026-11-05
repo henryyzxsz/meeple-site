@@ -1,8 +1,10 @@
 # Meeple backend
 
+If this folder is new to you, open [START-HERE.md](../START-HERE.md) at the repository root, then return here. [WHERE-EVERYTHING-IS.md](../WHERE-EVERYTHING-IS.md) names each folder in plain language.
+
 This folder is the server-side half of Meeple's game. It contains the code deployed to Supabase, the database migrations, the historical-price importer, and tests. It does not include brokerage keys, user data, market-data downloads, or the separate Python/Alpaca bot that Grok runs.
 
-The website and Claude's UI live elsewhere in this same repository. The browser adapter is `components/meeple-client.ts`; the game screen is `components/ConnectedChallenge.tsx`. This backend export does not change either.
+The website and Claude's UI live elsewhere in this same repository. The browser adapter is `components/meeple-client.ts`; the game screen is `components/ConnectedChallenge.tsx`. Files in this folder do not change either of those screens.
 
 ## Plain-English map
 
