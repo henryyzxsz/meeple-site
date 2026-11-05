@@ -56,7 +56,8 @@ Vercel serves `dist/` as it is checked in; there is no site-wide build.
 - `shared/contact.js`: sends the Contact form to `/api/request`.
 - `shared/site-extras.css`, `shared/site-extras.js`: the cookie banner, analytics that load only after Accept, form messages, and phone text sizes.
 - `shared/news-desk.*`, `shared/headlines.js`: the News section.
-- `shared/arena-desk.css`: the game's extra styles.
+- `shared/arena-desk.css`: the guest demo's extra styles.
+- `shared/play.css`: the Play page around the game: the sign-in choice, session setup, live account strip, trade ticket, Meeple's Brain, result, comparison and daily results.
 - `assets/shell-brain-*.js`: the bot page's shell. Its menu is a list near the top of the file.
 - `sessions/sample-001.json`: the sample the game falls back to when live scenes are unavailable.
 
@@ -64,7 +65,8 @@ When you change a file in `dist/assets/`, give it a new name and update the page
 
 ### The game
 
-- `components/MeepleChallenge.tsx`: the game screen and the reveal.
+- `components/ConnectedChallenge.tsx`: the signed-in game and the sign-in choice. It shows only what the server returns (fills, balances, errors); the trade estimate is labeled as a guide. Player stop-loss/take-profit, email-code login and unlocked Meeple daily stats are not shown because they are not ready.
+- `components/MeepleChallenge.tsx`: the fixed guest demo and its reveal.
 - `components/replay-engine.ts`: positions, fills, balances and results.
 - `app/`: mounts the game into `challenge.html`.
 - `build-replay.mjs`: bundles the game into `dist/assets/arena-*.js` and updates `challenge.html`. Remove the previous `arena-*.js` after building.
