@@ -57,7 +57,7 @@ Vercel serves `dist/` as it is checked in; there is no site-wide build.
 - `shared/site-extras.css`, `shared/site-extras.js`: the cookie banner, analytics that load only after Accept, form messages, and phone text sizes.
 - `shared/news-desk.*`, `shared/headlines.js`: the News section.
 - `shared/arena-desk.css`: the guest demo's extra styles.
-- `shared/play.css`: the Play page around the game: the sign-in choice, session setup, live account strip, trade ticket, Meeple's Brain, result, comparison and daily results.
+- `shared/play.css`: the Play page around the game: the sign-in card, session setup, live account strip, chart and indicators, trade ticket, closed trades, Meeple's Brain with its six views, result, the Meeple trade story and daily results.
 - `assets/shell-brain-*.js`: the bot page's shell. Its menu is a list near the top of the file.
 - `sessions/sample-001.json`: the sample the game falls back to when live scenes are unavailable.
 
@@ -67,6 +67,8 @@ When you change a file in `dist/assets/`, give it a new name and update the page
 
 - `components/ConnectedChallenge.tsx`: the signed-in game and the sign-in choice. It shows only what the server returns (fills, balances, errors); the trade estimate is labeled as a guide. Player stop-loss/take-profit, email-code login and unlocked Meeple daily stats are not shown because they are not ready.
 - `components/MeepleChallenge.tsx`: the fixed guest demo and its reveal.
+- `components/PlayChart.tsx`: the chart both modes share. Candles keep a fixed width across the whole window, with a 15/30/60-minute look-back before the start, beginner indicators (VWAP, 9/21 trend lines, opening range, RSI) and a quick read. It also has small buy/sell marks (sells show their percent result) and a live candle that moves within its recorded range.
+- `components/indicators.ts`: the chart math, closed-trade profit and percent from the server's fill prices, and the six views (Atlas, Echo, Shield, Nova, Orbit, Sage). The six views are a plain read of the revealed candles on screen, labeled as such. Meeple's own decisions and notes come from the server.
 - `components/replay-engine.ts`: positions, fills, balances and results.
 - `app/`: mounts the game into `challenge.html`.
 - `build-replay.mjs`: bundles the game into `dist/assets/arena-*.js` and updates `challenge.html`. Remove the previous `arena-*.js` after building.

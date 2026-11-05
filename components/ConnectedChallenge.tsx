@@ -1,16 +1,16 @@
 "use client";
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Session as AuthSession} from '../ui-build/node_modules/@supabase/supabase-js';
-import {formingCandle} from './candle-motion';
-import MeepleDemo,{Candles} from './MeepleChallenge';
-import type {Session,Candle} from './replay-engine';
+import MeepleDemo from './MeepleChallenge';
+import PlayChart,{type Mark} from './PlayChart';
+import {closedTrades,series,viewsAt,leanOf,type Closed,type View} from './indicators';
 import {supabase,gameRequest,command,timeET,type Run,type Setup,type Review,type Summary,type Fill,type Contract} from './meeple-client';
 const money=(v:number)=>v.toLocaleString('en-US',{style:'currency',currency:'USD'});
+const signed=(v:number)=>`${v>=0?'+':'−'}${money(Math.abs(v))}`;
 const pct=(v:number)=>`${v>=0?'+':''}${v.toFixed(2)}%`;
 const tone=(v:number)=>v>0?'up':v<0?'down':'flat';
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Something went wrong. Please try again.';
 const INDEXES:[string,string][]=[['SPY','S&P 500 fund'],['QQQ','Nasdaq-100 fund'],['IWM','Russell 2000 fund']];
-const YOU='#2f62d6',MEEPLE='#a8620c';
 const shortDate=(d:string)=>{const t=new Date(d+'T12:00:00Z');return isNaN(+t)?d:t.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})};
 const longDate=(d:string)=>{const t=new Date(d+'T12:00:00Z');return isNaN(+t)?d:t.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})};
 // Option symbols look like SPY261103C00753000: underlying, expiry, C or P, strike × 1000.
@@ -26,23 +26,52 @@ function TradeTable({trades,contracts,label}:{trades:Fill[];contracts:Contract[]
  if(!trades.length)return <p className="pl-empty">No trades in this session.</p>;
  return <div className="pl-table" role="region" aria-label={label} tabIndex={0}><table><thead><tr><th>Time (ET)</th><th>Contract</th><th>Action</th><th>Fill</th></tr></thead><tbody>{trades.map((t,i)=><tr key={i}><td>{timeET(t.time)}</td><td>{describe(t.contract,contracts)}</td><td><span className={`pl-side pl-${t.side}`}>{t.side==='buy'?'Buy':'Sell'} {t.quantity}</span>{t.automatic?<small> · closed at session end</small>:null}</td><td>{money(t.price)}</td></tr>)}</tbody></table></div>;
 }
-function LiveChart({run,review}:{run:Run;review:Review|null}){
- const [progress,setProgress]=useState(1);
- const latest=run.candles.at(-1)!;
- useLayoutEffect(()=>{if(run.status!=='active'||window.matchMedia('(prefers-reduced-motion: reduce)').matches){setProgress(1);return}let frame=0;const started=performance.now(),duration=Math.min(950,60000/run.speed);setProgress(0);let last=0;const tick=(now:number)=>{if(now-last>=32){setProgress(Math.min(1,(now-started)/duration));last=now}if(now-started<duration)frame=requestAnimationFrame(tick);else setProgress(1)};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame)},[latest.time,run.status,run.speed]);
- const windowStart=Math.max(0,run.startIndex-10);
- const shown=run.candles.slice(windowStart);
- const candles=shown.map((b,i)=>({...b,minute:i,timeStr:timeET(b.time),callPrice:1,putPrice:1})) as Candle[];
- if(candles.length) candles[candles.length-1]=formingCandle(candles.at(-1)!,progress);
- const session={candles,startIndex:0} as Session;
- const lo=Math.min(...candles.map(c=>c.low)),hi=Math.max(...candles.map(c=>c.high)),pad=Math.max((hi-lo)*.08,.1),y=(v:number)=>250-(v-lo+pad)/(hi-lo+pad*2)*205,x=(i:number)=>48+i/Math.max(1,candles.length-1)*815;
- // Your fills are blue circles; Meeple's, shown only in the comparison, are amber diamonds.
- const marks=(trades:Fill[],who:'you'|'meeple')=>trades.map((t,i)=>{const at=candles.findIndex(c=>c.time===t.time);if(at<0)return null;const cx=x(at),cy=y(candles[at].close),r=t.side==='buy'?6:4.5;return <g key={who+i} className="trade-mark">{who==='you'?<circle cx={cx} cy={cy} r={r} fill={YOU} stroke="#fff" strokeWidth="1.5"/>:<rect x={cx-r} y={cy-r} width={r*2} height={r*2} transform={`rotate(45 ${cx} ${cy})`} fill={MEEPLE} stroke="#fff" strokeWidth="1.5"/>}<title>{`${who==='you'?'You':'Meeple'}: ${t.side} ${t.quantity} ${t.contract} at ${money(t.price)}, ${timeET(t.time)} ET`}</title></g>});
- return <svg className="replay-chart" viewBox="0 0 940 310" role="img" aria-label={`${run.index} candles${review?' with your trades and Meeple’s':' with your trades'}`}><Candles s={session} upto={candles.length-1}/>{marks(run.player.trades,'you')}{review?marks(review.meepleTrades,'meeple'):null}</svg>;
+/** Chart markers for one side's fills. A sell that closed something carries its percent result. */
+function marksFor(fills:Fill[],who:'you'|'meeple',contracts:Contract[]):Mark[]{
+ const closed=closedTrades(fills),name=who==='you'?'You':'Meeple';
+ return fills.map(f=>{const c=closed.filter(x=>x.contract===f.contract&&x.closed===f.time),cost=c.reduce((a,x)=>a+x.entry*x.quantity*100,0),pnl=c.reduce((a,x)=>a+x.pnl,0),result=c.length&&cost?pnl/cost*100:undefined;
+  return {time:f.time,side:f.side,who,result,title:`${name}: ${f.side==='buy'?'bought':'sold'} ${f.quantity} × ${describe(f.contract,contracts)} at ${money(f.price)}, ${timeET(f.time)} ET${result!==undefined?` · ${signed(pnl)} (${pct(result)})`:''}`}});
 }
-function ChartCard({run,review}:{run:Run;review:Review|null}){
- const last=run.candles.at(-1)!;
- return <section className="pl-card pl-chart"><div className="pl-chart-head"><div><b>{run.index}</b><span>{longDate(run.date)} · 1-minute candles</span></div><div><strong>{money(last.close)}</strong><span>{timeET(last.time)} ET</span></div></div><LiveChart run={run} review={review}/><div className="pl-legend"><span><i className="pl-dot-you"/>Your trades</span>{review?<span><i className="pl-dot-meeple"/>Meeple’s trades</span>:null}<span className="pl-legend-note">Historical prices · simulated fills</span></div></section>;
+const held=(c:Closed)=>{const m=Math.round((c.closed-c.opened)/60000);return m<1?'under a minute':`${m} minute${m===1?'':'s'}`};
+/** Finished round trips with money and percent made, worked out from the server's fill prices. */
+function ClosedList({fills,contracts,empty}:{fills:Fill[];contracts:Contract[];empty:string}){
+ const closed=closedTrades(fills);
+ if(!closed.length)return <p className="pl-empty">{empty}</p>;
+ const total=closed.reduce((a,c)=>a+c.pnl,0);
+ return <div className="pl-closed"><div className="pl-closed-total"><span>Realized profit / loss</span><b className={`pl-${tone(total)}`}>{signed(total)}</b></div>
+  <ul>{closed.map((c,i)=><li key={i}><div><b>{c.long?'':'Short '}{c.quantity} × {describe(c.contract,contracts)}</b><small>{c.long?'Bought':'Sold'} {timeET(c.opened)} at {money(c.entry)} → {c.long?'sold':'bought back'} {timeET(c.closed)} at {money(c.exit)}{c.automatic?' · closed at session end':''}</small></div><div className="pl-pnl"><b className={`pl-${tone(c.pnl)}`}>{signed(c.pnl)}</b><span className={`pl-pct pl-pct-${tone(c.pnl)}`}>{pct(c.pct)}</span></div></li>)}</ul></div>;
+}
+const LEAN_ICON={up:'▲',down:'▼',neutral:'●',off:'–'},LEAN_WORD={up:'leans up',down:'leans down',neutral:'no lean',off:'sitting out'};
+/** Meeple's six angles on the chart, one line each, with an at-a-glance meter. */
+function SixViews({views,title,note}:{views:View[];title:string;note?:string}){
+ const l=leanOf(views);
+ return <div className="pl-six"><div className="pl-six-head"><h3>{title}</h3><span className={`pl-lean pl-lean-${l.lean}`}>{l.lean==='up'?'Leaning up':l.lean==='down'?'Leaning down':'No clear lean'} · {l.up} up, {l.down} down</span></div>
+  <div className="pl-meter" aria-hidden="true">{views.map(v=><i key={v.name} className={`pl-m-${v.lean}`}/>)}</div>
+  {note?<p className="pl-note pl-six-note">{note}</p>:null}
+  <ul className="pl-views">{views.map(v=><li key={v.name} className={`pl-view pl-vw-${v.lean}`}><span className="pl-view-icon" aria-hidden="true">{LEAN_ICON[v.lean]}</span><div><b>{v.name} <small>{v.job}</small><span className="pl-sr"> {LEAN_WORD[v.lean]}</span></b><p>{v.text}</p></div></li>)}</ul></div>;
+}
+// Brain lines usually start with what kind of moment they are ("Entry: …", "Skipped: …").
+function thought(text:string){const m=text.match(/^([A-Za-z][A-Za-z ]{0,18}):\s*([\s\S]*)$/),head=m?m[1]:'',kind=/^entr/i.test(head)?'entry':/^exit/i.test(head)?'exit':/^skip/i.test(head)?'skip':/^(wait|hold|watch)/i.test(head)?'wait':'';const body=kind&&m?m[2]:text;return {kind:kind||'note',tag:kind?{entry:'Entry',exit:'Exit',skip:'Skipped',wait:'Watching'}[kind]:'Note',body:body.charAt(0).toUpperCase()+body.slice(1)}}
+function Thoughts({items,label}:{items:{time:number;text:string}[];label:string}){
+ return <ol className="pl-tlist" aria-label={label}>{items.map((t,i)=>{const x=thought(t.text);return <li key={i} className={`pl-t-${x.kind}`}><time>{timeET(t.time)}</time><span className="pl-ttag">{x.tag}</span><p>{x.body}</p></li>})}</ol>;
+}
+/** The reveal: each Meeple trade with why it bought, what its six views saw, what it thought while holding, and how it ended. */
+function MeepleStory({run,review,pick,onPick}:{run:Run;review:Review;pick:number;onPick:(i:number)=>void}){
+ const trips=useMemo(()=>closedTrades(review.meepleTrades),[review]),s=useMemo(()=>series(run.candles),[run.candles]);
+ const thoughts=run.brain.thoughts;
+ if(!trips.length)return <div className="pl-story"><h3>How Meeple traded</h3><p className="pl-story-lead">Meeple stayed in cash. No entry passed all of its checks during this window. Here is what it was thinking as the minutes went by.</p>{thoughts.length?<Thoughts items={thoughts} label="Meeple’s thoughts during the session"/>:null}</div>;
+ const t=trips[Math.min(pick,trips.length-1)],nth=trips.slice(0,pick).filter(x=>x.contract===t.contract).length,reasons=review.meepleReview.filter(r=>r.contract===t.contract),why=reasons[nth]?.reason??reasons[0]?.reason;
+ let at=0;run.candles.forEach((b,i)=>{if(b.time<=t.opened)at=i});
+ const during=thoughts.filter(x=>x.time>=t.opened-5*60000&&x.time<=t.closed);
+ return <div className="pl-story"><h3>How Meeple traded</h3><p className="pl-story-lead">Pick a trade to see why Meeple took it, what it watched while holding, and how it ended. The chart highlights the trade.</p>
+  {trips.length>1?<div className="pl-trips" role="group" aria-label="Choose a Meeple trade">{trips.map((x,i)=><button key={i} type="button" aria-pressed={i===pick} onClick={()=>onPick(i)}><span>Trade {i+1} · {timeET(x.opened)}</span><b className={`pl-${tone(x.pnl)}`}>{signed(x.pnl)}</b></button>)}</div>:null}
+  <div className="pl-steps" key={pick}>
+   <section className="pl-step"><time>{timeET(t.opened)}</time><div><span className="pl-ttag pl-t-entry">{t.long?'Bought':'Sold to open'}</span><h4>{t.long?'Bought':'Sold'} {t.quantity} × {describe(t.contract,run.contracts)} at {money(t.entry)}</h4>{why?<p><b>Why:</b> {why}</p>:null}</div></section>
+   <SixViews views={viewsAt(run.candles,s,at,run.index)} title="What its six views saw at entry" note="A plain read of the candles at that minute. Meeple decides on completed five-minute candles."/>
+   {during.length?<div className="pl-during"><h4>What it was thinking</h4><Thoughts items={during} label="Meeple’s thoughts around this trade"/></div>:null}
+   <section className="pl-step pl-step-end"><time>{timeET(t.closed)}</time><div><span className={`pl-ttag pl-t-${t.pnl>=0?'win':'loss'}`}>{t.long?'Sold':'Bought back'}</span><h4>{t.long?'Sold':'Bought back'} at {money(t.exit)} · <span className={`pl-${tone(t.pnl)}`}>{signed(t.pnl)} ({pct(t.pct)})</span></h4><p>Held for {held(t)}.{t.automatic?' It was still open when the window ended, so it closed automatically.':''}</p></div></section>
+  </div>
+ </div>;
 }
 
 function DailyResults({summary}:{summary:Summary|null}){
@@ -69,7 +98,15 @@ function AccountGame({session}:{session:AuthSession}){
  const [index,setIndex]=useState('SPY'),[setup,setSetup]=useState<Setup|null>(null),[startIndex,setStartIndex]=useState(0),[duration,setDuration]=useState(60),[speed,setSpeed]=useState(60);
  const [run,setRun]=useState<Run|null>(null),[review,setReview]=useState<Review|null>(null),[summary,setSummary]=useState<Summary|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [kind,setKind]=useState('call'),[contract,setContract]=useState(''),[short,setShort]=useState(''),[spread,setSpread]=useState(false),[quantity,setQuantity]=useState(1),[showBrain,setShowBrain]=useState(true);
- const actionBusy=useRef(false),lock=useRef(false),runRef=useRef<Run|null>(null),mounted=useRef(true),pending=useRef<Record<string,unknown>|null>(null),setupRef=useRef<HTMLElement>(null),compareRef=useRef<HTMLElement>(null),brainRef=useRef<HTMLDivElement>(null);
+ const [toast,setToast]=useState<{id:number;text:string;tone:string}|null>(null),[pick,setPick]=useState(0),[show,setShow]=useState<'both'|'meeple'|'you'>('both');
+ const actionBusy=useRef(false),lock=useRef(false),runRef=useRef<Run|null>(null),mounted=useRef(true),pending=useRef<Record<string,unknown>|null>(null),setupRef=useRef<HTMLElement>(null),compareRef=useRef<HTMLElement>(null),brainRef=useRef<HTMLDivElement>(null),seenFills=useRef({id:'',count:0});
+ // A short notice for every new fill. Sells that close something show the money and percent made.
+ useEffect(()=>{if(!run)return;const fills=run.player.trades,was=seenFills.current;seenFills.current={id:run.id,count:fills.length};if(was.id!==run.id||fills.length<=was.count)return;
+  const fresh=fills.slice(was.count),closed=closedTrades(fills).filter(c=>fresh.some(f=>f.contract===c.contract&&f.time===c.closed));
+  if(closed.length){const pnl=closed.reduce((a,c)=>a+c.pnl,0),cost=closed.reduce((a,c)=>a+c.entry*c.quantity*100,0),c=closed[0];setToast({id:Date.now(),tone:tone(pnl),text:`${c.automatic?'Closed':c.long?'Sold':'Bought back'} ${closed.length>1?`${closed.length} legs`:`${c.quantity} × ${describe(c.contract,run.contracts)}`}${c.automatic?' at session end':''} · ${signed(pnl)} (${pct(cost?pnl/cost*100:0)})`})}
+  else setToast({id:Date.now(),tone:'you',text:fresh.map(f=>`${f.side==='buy'?'Bought':'Sold'} ${f.quantity} × ${describe(f.contract,run.contracts)} at ${money(f.price)}`).join(' · ')});
+ },[run]);
+ useEffect(()=>{if(!toast)return;const t=window.setTimeout(()=>setToast(null),5000);return()=>window.clearTimeout(t)},[toast]);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
  async function refreshSummary(){const {data,error}=await supabase.rpc('meeple_my_summary');if(!error&&mounted.current)setSummary(data as Summary)}
  useEffect(()=>{void refreshSummary()},[]);
@@ -95,7 +132,7 @@ function AccountGame({session}:{session:AuthSession}){
   const request=pending.current??{...payload,requestId:command()};pending.current=request;
   try{const next=await gameRequest<Run>(request);pending.current=null;accept(next);setReview(null)}catch(e){setError(errorText(e));if(!errorText(e).startsWith('Connection interrupted'))pending.current=null}finally{lock.current=false;actionBusy.current=false;setBusy(false)}
  }
- async function compare(){if(!run||!await claimAction())return;setError('');try{setReview(await gameRequest<Review>({action:'comparison',gameId:run.id}));window.setTimeout(()=>compareRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),60)}catch(e){setError(errorText(e))}finally{lock.current=false;actionBusy.current=false;setBusy(false)}}
+ async function compare(){if(!run||!await claimAction())return;setError('');try{setReview(await gameRequest<Review>({action:'comparison',gameId:run.id}));setPick(0);setShow('both');window.setTimeout(()=>compareRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),60)}catch(e){setError(errorText(e))}finally{lock.current=false;actionBusy.current=false;setBusy(false)}}
  const available=run?.contracts.filter(c=>c.type===kind)??[];
  const usable=available.filter(c=>!quoteNote(c));
  const chosen=usable.find(c=>c.symbol===contract)??usable[0];
@@ -149,13 +186,18 @@ function AccountGame({session}:{session:AuthSession}){
   {run&&finished&&review?<section className="pl-card pl-compare" ref={compareRef} aria-labelledby="pl-verdict">
    <h2 id="pl-verdict" className={`pl-verdict pl-v-${verdict}`}>{verdict==='win'?'You beat Meeple.':verdict==='tie'?'A tie.':'Meeple takes this one.'}</h2>
    <div className="pl-vs"><div className="pl-vs-you"><span>You</span><b>{pct(review.result.playerReturn)}</b></div><span className="pl-vs-mid">vs</span><div className="pl-vs-meeple"><span>Meeple</span><b>{pct(review.result.meepleReturn)}</b></div></div>
-   <ChartCard run={run} review={review}/>
-   <div className="pl-two"><div><h3><i className="pl-dot-you"/>Your trades</h3><TradeTable trades={review.playerTrades} contracts={run.contracts} label="Your trades"/></div><div><h3><i className="pl-dot-meeple"/>Meeple’s trades</h3>{review.meepleTrades.length?<TradeTable trades={review.meepleTrades} contracts={run.contracts} label="Meeple’s trades"/>:<p className="pl-empty">Meeple stayed in cash: no entry passed its checks during this window.</p>}</div></div>
-   {review.meepleReview.length?<div className="pl-why"><h3>Why Meeple traded</h3><ul>{review.meepleReview.map((r,i)=><li key={i}><b>{describe(r.contract,run.contracts)}</b><span className={`pl-${tone(r.profit)}`}>{r.profit>=0?'+':'−'}{money(Math.abs(r.profit))}</span><p>{r.reason}</p></li>)}</ul></div>:null}
+   <div className="pl-show" role="radiogroup" aria-label="Trades on the chart">{([['both','Both'],['meeple','Meeple'],['you','You']] as const).map(([v,t])=><button key={v} type="button" role="radio" aria-checked={show===v} onClick={()=>setShow(v)}>{t}</button>)}</div>
+   <PlayChart bars={run.candles} startIndex={run.startIndex} endIndex={run.endIndex} live={false} perSecond={1} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles with ${show==='both'?'your trades and Meeple’s':show==='you'?'your trades':'Meeple’s trades'}`}
+    marks={[...(show!=='meeple'?marksFor(review.playerTrades,'you',run.contracts):[]),...(show!=='you'?marksFor(review.meepleTrades,'meeple',run.contracts):[])]}
+    focus={show!=='you'?(()=>{const t=closedTrades(review.meepleTrades)[pick];return t?{from:t.opened,to:t.closed}:null})():null}/>
+   <MeepleStory run={run} review={review} pick={pick} onPick={i=>{setPick(i);setShow(v=>v==='you'?'both':v)}}/>
+   <div className="pl-two"><div><h3><i className="pl-dot-you"/>Your trades</h3><ClosedList fills={review.playerTrades} contracts={run.contracts} empty="You didn’t close any trades in this session."/></div><div><h3><i className="pl-dot-meeple"/>Meeple’s trades</h3><ClosedList fills={review.meepleTrades} contracts={run.contracts} empty="Meeple stayed in cash: no entry passed its checks during this window."/></div></div>
+   <details className="pl-fills"><summary>Every fill, both sides</summary><div className="pl-two"><div><h3>You</h3><TradeTable trades={review.playerTrades} contracts={run.contracts} label="Your fills"/></div><div><h3>Meeple</h3><TradeTable trades={review.meepleTrades} contracts={run.contracts} label="Meeple’s fills"/></div></div></details>
+   {run.brain.thoughts.length?<details className="pl-fills"><summary>Everything Meeple thought this session ({run.brain.thoughts.length})</summary><Thoughts items={run.brain.thoughts} label="All of Meeple’s thoughts"/></details>:null}
   </section>:null}
 
   {run&&running?<div className="pl-stage">
-   <ChartCard run={run} review={null}/>
+   <PlayChart bars={run.candles} startIndex={run.startIndex} endIndex={run.endIndex} live perSecond={run.speed/60} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles through ${timeET(run.candles.at(-1)!.time)} ET, with your trades`} marks={marksFor(run.player.trades,'you',run.contracts)}/>
    <section className="pl-card pl-ticket" aria-labelledby="pl-ticket-title"><h2 id="pl-ticket-title">Place a trade</h2>
     <Seg label="Option" value={kind} options={[['call','Call · expects up'],['put','Put · expects down']]} onChange={v=>{setKind(v);setContract('');setShort('')}}/>
     <Seg label="Trade type" value={spread?'spread':'single'} options={[['single','Single option'],['spread','Vertical spread']]} onChange={v=>setSpread(v==='spread')}/>
@@ -171,25 +213,45 @@ function AccountGame({session}:{session:AuthSession}){
   {run?<div className="pl-lower">
    <section className="pl-card pl-book" aria-labelledby="pl-book-title"><h2 id="pl-book-title">Your positions</h2>
     {positions.length?<ul className="pl-positions">{positions.map(([symbol,qty])=>{const c=run.contracts.find(x=>x.symbol===symbol);return <li key={symbol}><div><b>{qty>0?'Long':'Short'} {Math.abs(qty)} × {describe(symbol,run.contracts)}</b><small>{c?.quote?`Bid ${money(c.quote.bid)} · Ask ${money(c.quote.ask)}`:'No current quote'}</small></div>{running?<button type="button" className="pl-btn pl-btn-soft" disabled={blocked} onClick={()=>void mutate({action:'order',gameId:run.id,legs:[{contract:symbol,side:qty>0?'sell':'buy',quantity:Math.abs(qty)}]})}>Close</button>:null}</li>})}</ul>:<p className="pl-empty">{running?'No open positions. Pick a contract to start.':'No open positions.'}</p>}
-    <h3>Your trades</h3><TradeTable trades={run.player.trades} contracts={run.contracts} label="Your trades this session"/>
+    <h3>Closed trades</h3><ClosedList fills={run.player.trades} contracts={run.contracts} empty={running?'When you sell, each trade shows up here with the money and percent you made.':'No closed trades.'}/>
+    {run.player.trades.length?<details className="pl-fills"><summary>Every fill ({run.player.trades.length})</summary><TradeTable trades={run.player.trades} contracts={run.contracts} label="Your fills this session"/></details>:null}
    </section>
-   <section className="pl-card pl-brain" aria-labelledby="pl-brain-title"><div className="pl-brain-head"><h2 id="pl-brain-title">Meeple’s Brain</h2><button type="button" className="pl-link" aria-expanded={showBrain} onClick={()=>setShowBrain(v=>!v)}>{showBrain?'Hide':'Show'}</button></div>
-    <p className="pl-note">{run.strategyVersion==='meeple-game-active-v2'?'Active game strategy: it checks completed five-minute candles.':'Earlier game strategy.'} You’ll see what it’s thinking as the session runs. Its actual trades stay hidden until the comparison.</p>
-    {showBrain?run.brain.thoughts.length?<div className="pl-thoughts" ref={brainRef} role="log" aria-label="Meeple’s explanations" tabIndex={0}><ol>{run.brain.thoughts.map((t,i)=><li key={i}><time>{timeET(t.time)}</time><p>{t.text}</p></li>)}</ol></div>:<p className="pl-empty pl-wait"><i aria-hidden="true"/>Meeple is waiting for a setup that passes its checks.</p>:null}
+   <section className="pl-card pl-brain" aria-labelledby="pl-brain-title"><div className="pl-brain-head"><div><p className="pl-eyebrow">Live</p><h2 id="pl-brain-title">Meeple’s Brain</h2></div><button type="button" className="pl-link" aria-expanded={showBrain} onClick={()=>setShowBrain(v=>!v)}>{showBrain?'Hide':'Show'}</button></div>
+    <p className="pl-note">Meeple checks every trade from six angles before it buys{run.strategyVersion==='meeple-game-active-v2'?', and decides on completed five-minute candles':''}. Below is what each angle sees in the candles so far, then Meeple’s own notes. Its actual trades stay hidden until the comparison.</p>
+    {showBrain?<>
+     <SixViews views={viewsAt(run.candles,series(run.candles),run.candles.length-1,run.index)} title="The six views right now"/>
+     <h3>What Meeple is thinking</h3>
+     {run.brain.thoughts.length?<div className="pl-thoughts" ref={brainRef} role="log" aria-label="Meeple’s explanations" tabIndex={0}><Thoughts items={run.brain.thoughts} label="Meeple’s notes so far"/></div>:<p className="pl-empty pl-wait"><i aria-hidden="true"/>Meeple is waiting for a setup that passes its checks.</p>}
+    </>:null}
    </section>
   </div>:null}
 
   {!running?<div className="pl-home">{setupPanel}<DailyResults summary={summary}/></div>:null}
+  <p className="pl-toast" role="status" aria-live="polite">{toast?<span key={toast.id} className={`pl-toast-${toast.tone}`}>{toast.text}</span>:null}</p>
   <details className="pl-notes"><summary>About this game</summary><p>Historical stock and option bars from Alpaca. Bid/ask fills are modeled with a half-spread of the larger of $0.01 or 2.5% of the observed option price. These are simulated fills, not recorded exchange quotes. Meeple is a rule-based prototype running independently against the same revealed data. The newest candle moves through an animated reconstruction of its recorded open, high, low and close; this is not recorded tick movement and does not set fill prices. This game sends no brokerage orders.</p><p>The first completed session for each index per Eastern day is saved; later runs are practice. Winning unlocks that index until midnight Eastern. An hour without a trade resets the run. Leaving resets your current run; saved results remain. Educational simulation only, not investment advice.</p></details>
  </div>;
 }
 
 function Gate({onDemo,onSignIn,signing}:{onDemo:()=>void;onSignIn:()=>void;signing:boolean}){
+ // A drawing, not market data: candles that climb, with one buy and one Meeple marker.
+ const art=[[50,58,44,56],[56,60,50,52],[52,57,47,55],[55,66,54,64],[64,67,58,60],[60,63,55,62],[62,74,61,72],[72,75,66,68],[68,72,64,71],[71,82,70,80],[80,83,74,77],[77,88,76,86]];
  return <section className="pl pl-gate" aria-labelledby="pl-gate-title">
-  <div className="pl-gate-copy"><p className="pl-eyebrow">Play</p><h1 id="pl-gate-title">Can you beat Meeple?</h1><p>Pick an index and a recorded market window. Trade calls, puts and spreads with $10,000 of practice money, then see how Meeple played the same minutes.</p></div>
-  <div className="pl-choices">
-   <article className="pl-card pl-choice pl-choice-main"><span className="pl-tag">Full game</span><h2>Sign in and challenge Meeple</h2><ul><li>Choose SPY, QQQ or IWM, a start time, and 60, 90 or 120 market minutes</li><li>Your first finished session per index each day is saved</li><li>Beat Meeple to unlock that index until midnight Eastern</li></ul><button type="button" className="pl-btn pl-btn-go pl-google" disabled={signing} onClick={onSignIn}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#fff" opacity=".85" d="M12 22c2.7 0 5-.9 6.6-2.5l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#fff" opacity=".7" d="M6.4 13.9a6 6 0 0 1 0-3.8V7.5H3.1a10 10 0 0 0 0 9z"/><path fill="#fff" opacity=".55" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6z"/></svg>{signing?'Opening Google…':'Continue with Google'}</button><small>We use your Google account only to sign you in and save your results.</small></article>
-   <article className="pl-card pl-choice"><span className="pl-tag pl-tag-soft">Guest</span><h2>Try the demo</h2><ul><li>One fixed practice session</li><li>Reset it as often as you like</li><li>Nothing is saved</li></ul><button type="button" className="pl-btn pl-btn-soft" onClick={onDemo}>Try the guest demo</button></article>
+  <div className="pl-gate-card">
+   <div className="pl-gate-art" aria-hidden="true">
+    <span className="pl-gate-brand"><svg className="mlogo" viewBox="0 0 24 24"><path d="M12 2a4 4 0 0 1 4 4c0 1.3-.6 2.4-1.5 3.1L21 11c1.4.4 1.6 2.3.3 3l-3.8 1.9 1.7 5.4c.2.8-.4 1.7-1.3 1.7h-3.4L12 18.5 9.5 23H6.1c-.9 0-1.5-.9-1.3-1.7l1.7-5.4L2.7 14c-1.3-.7-1.1-2.6.3-3l6.5-1.9A4 4 0 0 1 12 2z"/></svg>meeple <em>Play</em></span>
+    <svg className="pl-gate-chart" viewBox="0 0 320 170">{[40,80,120].map(g=><line key={g} x1="0" x2="320" y1={g} y2={g} stroke="#2f62d6" strokeOpacity=".08"/>)}{art.map(([o,h,l,c],i)=>{const y=(v:number)=>170-v*1.7,up=c>=o,cx=22+i*25;return <g key={i} style={{animationDelay:`${.15+i*.12}s`}}><line x1={cx} x2={cx} y1={y(h)} y2={y(l)} stroke={up?'#1f8a68':'#d0574b'} strokeWidth="1.5"/><rect x={cx-6} y={y(Math.max(o,c))} width="12" height={Math.max(2,Math.abs(o-c)*1.7)} rx="2" fill={up?'#1f8a68':'#d0574b'}/></g>})}<path className="pl-gate-buy" d="M97 107l-6 10h12z" fill="#2f62d6"/><rect className="pl-gate-meeple" x="168" y="60" width="9" height="9" transform="rotate(45 172.5 64.5)" fill="#a8620c"/></svg>
+    <ul className="pl-gate-points"><li><b>Real recorded minutes</b><span>SPY, QQQ or IWM, 60 to 120 minutes</span></li><li><b>$10,000 of practice money</b><span>Calls, puts and spreads</span></li><li><b>Then meet Meeple</b><span>See how it played the same minutes, and why</span></li></ul>
+   </div>
+   <div className="pl-gate-form">
+    <p className="pl-eyebrow">Play</p>
+    <h1 id="pl-gate-title">Can you beat Meeple?</h1>
+    <p className="pl-gate-sub">Sign in to play the full game and keep your daily results.</p>
+    <button type="button" className="pl-gbtn" disabled={signing} onClick={onSignIn}><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>{signing?'Opening Google…':'Continue with Google'}</span></button>
+    <div className="pl-or"><span>or</span></div>
+    <button type="button" className="pl-btn pl-btn-soft pl-demo-btn" onClick={onDemo}>Try the guest demo <span aria-hidden="true">→</span></button>
+    <p className="pl-gate-fine">The demo is one fixed practice session. Nothing is saved.</p>
+    <p className="pl-gate-legal">We use your Google account only to sign you in and save your results. Practice money only, not investment advice. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
+   </div>
   </div>
  </section>;
 }

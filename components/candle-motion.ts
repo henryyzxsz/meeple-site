@@ -5,7 +5,8 @@ export function formingCandle<T extends OHLC>(bar:T,progress:number):T {
  const p=Math.max(0,Math.min(1,progress));
  if(p===1)return {...bar};
  const {open:o,high:h,low:l,close:c}=bar;
- const points=c>=o?[o,(o+l)/2,(o+h)/2,l,h,(h+c)/2,c]:[o,(o+h)/2,(o+l)/2,h,l,(l+c)/2,c];
+ // Buyers and sellers trade the price back and forth before it settles on the close.
+ const points=c>=o?[o,o-(o-l)*.5,o+(h-o)*.3,l,o+(c-o)*.4,o-(o-l)*.2,(c+h)/2,c-(c-o)*.3,h,c]:[o,o+(h-o)*.5,o-(o-l)*.3,h,o-(o-c)*.4,o+(h-o)*.2,(c+l)/2,c+(o-c)*.3,l,c];
  const at=p*(points.length-1),i=Math.min(points.length-2,Math.floor(at)),fraction=at-i;
  const eased=(1-Math.cos(Math.PI*fraction))/2;
  const close=points[i]+(points[i+1]-points[i])*eased;

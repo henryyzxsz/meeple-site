@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from 'react';
 import {type Session,type State,type Kind,type Trade,type Play,type Check,type Position,validateSession,initial,buy,close,step,equity,accountReturn,benchmark,outcomeOf,price,maxContracts,setBrackets,meepleReturn} from './replay-engine';
+import PlayChart,{type Mark} from './PlayChart';
 const money=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
 const pct=(n:number)=>`${n>=0?'+':''}${n.toFixed(1)}%`;
 const signed=(n:number)=>`${n>=0?'+':'−'}${money(Math.abs(n))}`;
@@ -14,14 +15,6 @@ function TradeRows({trades,session,open,now}:{trades:Trade[];session:Session;ope
  const live=open&&now!==undefined?(price(session,now,open.kind)-open.entryPrice)*open.contracts*session.multiplier:0;
  return <div className="replay-table" role="region" aria-label="Trade list" tabIndex={0}><table><thead><tr><th>Option</th><th>Bought → sold</th><th>Prices</th><th>P&amp;L</th></tr></thead><tbody>{trades.map((t,i)=><tr key={i}><td>{t.contracts} × {t.kind}<small>{WHY[t.reason]||'You closed it'}</small></td><td>{session.candles[t.entryIndex].timeStr} → {session.candles[t.exitIndex].timeStr}</td><td>{money(t.entryPrice)} → {money(t.exitPrice)}</td><td className={t.pnl>=0?'positive':'negative'}>{signed(t.pnl)}</td></tr>)}{open&&now!==undefined?<tr className="open-row"><td>{open.contracts} × {open.kind}<small>Still open</small></td><td>{session.candles[open.entryIndex].timeStr} → now</td><td>{money(open.entryPrice)} → {money(price(session,now,open.kind))}</td><td className={live>=0?'positive':'negative'}>{signed(live)}</td></tr>:null}</tbody></table></div>;
 }
-/** Your buys and sells, labeled in a strip under the candles so the labels never cover the price. Buys sit on the top row, sells below, and labels in a row slide apart instead of overlapping. */
-interface Label {x:number;at:number;row:0|1;text:string;color:string}
-const LANES=[276,298];
-function Labels({labels}:{labels:Label[]}) {
- const placed=[0,1].flatMap(row=>{let right=40;return labels.filter(l=>l.row===row).sort((a,b)=>a.x-b.x).map(l=>{const w=l.text.length*5.9+12,cx=Math.min(Math.max(l.x,right+w/2+4,44+w/2),874-w/2);right=cx+w/2;return {...l,w,cx}})});
- return <>{placed.map((l,i)=><g key={i} className="trade-tag"><line x1={l.x} x2={l.x} y1={l.at+7} y2={LANES[l.row]-10} stroke={l.color} strokeOpacity=".35" strokeDasharray="2 3"/><rect x={l.cx-l.w/2} y={LANES[l.row]-10} width={l.w} height={16} rx="4" fill="#ffffff" stroke={l.color} strokeOpacity=".7"/><text x={l.cx} y={LANES[l.row]+2} textAnchor="middle" fill={l.color} fontSize="10" fontWeight="600">{l.text}</text></g>)}</>;
-}
-const short=(s:Session,i:number)=>s.candles[i].timeStr.replace(/ [AP]M/,'');
 const scale=(s:Session,upto:number)=>{const seen=s.candles.slice(0,upto+1),n=s.candles.length,lo=Math.min(...seen.map(c=>Math.min(c.low,c.vwap??c.low))),hi=Math.max(...seen.map(c=>Math.max(c.high,c.vwap??c.high))),pad=Math.max((hi-lo)*.08,.1),bottom=lo-pad,top=hi+pad;return {seen,bottom,top,y:(p:number)=>250-(p-bottom)/(top-bottom)*205,x:(i:number)=>48+i/Math.max(1,n-1)*815,w:Math.max(1.5,Math.min(16,560/n)),every:Math.max(1,Math.ceil(n/7))}};
 export function Candles({s,upto,axis=294}:{s:Session;upto:number;axis?:number}) {
  const {seen,bottom,top,y,x,w,every}=scale(s,upto);
@@ -33,18 +26,13 @@ export function Candles({s,upto,axis=294}:{s:Session;upto:number;axis?:number}) 
  </>;
 }
 const line=(s:Session,upto:number,field:'vwap'|'ema9'|'ema21')=>{const {seen,x,y}=scale(s,upto);return seen.map((c,i)=>`${x(i).toFixed(1)},${y(c[field]??c.close).toFixed(1)}`).join(' ')};
-function Chart({s,state}:{s:Session;state:State}) {
- const {y,x,w,bottom,top}=scale(s,state.index),levels=(s.levels||[]).filter(l=>l.price>bottom&&l.price<top),p=state.position,at=(i:number)=>y(s.candles[i].close);
- const labels:Label[]=[...state.trades.flatMap(t=>[{x:x(t.entryIndex),at:at(t.entryIndex),row:0 as const,text:`BUY ${t.kind} ${short(s,t.entryIndex)}`,color:YOU},{x:x(t.exitIndex),at:at(t.exitIndex),row:1 as const,text:`SOLD ${short(s,t.exitIndex)} ${signed(t.pnl)}`,color:t.pnl>=0?UP:DOWN}]),...(p?[{x:x(p.entryIndex),at:at(p.entryIndex),row:0 as const,text:`BUY ${p.kind} ${short(s,p.entryIndex)}`,color:YOU}]:[])];
- return <svg className="replay-chart" viewBox="0 0 940 336" role="img" aria-label={`${s.underlying} candles through ${s.candles[state.index].timeStr}`}>
-  <Candles s={s} upto={state.index} axis={324}/>
-  {labels.length?<Labels labels={labels}/>:<text x="458" y="290" textAnchor="middle" fill="#6a7282" fontSize="10">YOUR BUYS AND SELLS ARE LABELED HERE</text>}
-  {levels.map(l=><g key={l.label}><line x1="42" x2="875" y1={y(l.price)} y2={y(l.price)} stroke={MEEPLE} strokeOpacity=".5"/><text x="46" y={y(l.price)-4} fill={MEEPLE} fontSize="10">{l.label} {l.price.toFixed(2)}</text></g>)}
-  {s.candles[0].vwap?<polyline points={line(s,state.index,'vwap')} fill="none" stroke="#6f5fcf" strokeWidth="1.5"/>:null}
-  {!state.done?<><line x1={x(state.index)+w} x2={x(state.index)+w} y1="30" y2="260" stroke="#2f62d6" strokeDasharray="4 5"/><text x={Math.min(x(state.index)+w+14,720)} y="32" fill="#6a7282" fontSize="10">NEXT CANDLES HIDDEN</text></>:null}
-  {state.trades.map((t,i)=>{const a=y(s.candles[t.entryIndex].close),b=y(s.candles[t.exitIndex].close),won=t.pnl>=0?UP:DOWN;return <g key={i} className="trade-mark"><line x1={x(t.entryIndex)} x2={x(t.exitIndex)} y1={a} y2={b} stroke={YOU} strokeWidth="1.5" strokeDasharray="4 3"/><circle cx={x(t.entryIndex)} cy={a} r="5.5" fill={YOU} stroke="#ffffff"/><rect x={x(t.exitIndex)-5} y={b-5} width="10" height="10" fill={won} stroke="#ffffff"/></g>})}
-  {state.position?(()=>{const p=state.position,a=y(s.candles[p.entryIndex].close),b=y(s.candles[state.index].close);return <g className="trade-mark"><line x1={x(p.entryIndex)} x2={x(state.index)} y1={a} y2={b} stroke={YOU} strokeWidth="1.5" strokeDasharray="4 3" strokeOpacity=".7"/><circle className="live-dot" cx={x(p.entryIndex)} cy={a} r="5.5" fill={YOU} stroke="#ffffff"/></g>})():null}
- </svg>;
+/** The demo on the same chart as the signed-in game: look-back, indicators, the live candle and small buy/sell marks. */
+function Chart({s,state,live,perSecond}:{s:Session;state:State;live:boolean;perSecond:number}) {
+ const ms=(i:number)=>{const t=s.candles[i].time;return t<1e11?t*1000:t};
+ const bars=s.candles.slice(0,state.index+1).map((c,i)=>({time:ms(i),open:c.open,high:c.high,low:c.low,close:c.close}));
+ const mark=(i:number,side:'buy'|'sell',title:string,result?:number):Mark=>({time:ms(i),side,who:'you',title,result});
+ const marks=[...state.trades.flatMap(t=>[mark(t.entryIndex,'buy',`You bought ${plural(t.contracts,t.kind)} at ${money(t.entryPrice)}, ${s.candles[t.entryIndex].timeStr}`),mark(t.exitIndex,'sell',`You sold at ${money(t.exitPrice)}, ${s.candles[t.exitIndex].timeStr} · ${signed(t.pnl)}`,(t.exitPrice/t.entryPrice-1)*100)]),...(state.position?[mark(state.position.entryIndex,'buy',`You bought ${plural(state.position.contracts,state.position.kind)} at ${money(state.position.entryPrice)}`)]:[])];
+ return <PlayChart bars={bars} startIndex={s.startIndex} endIndex={s.candles.length-1} live={live} perSecond={perSecond} symbol={s.underlying} dateText={s.dateLabel} label={`${s.underlying} candles through ${s.candles[state.index].timeStr}`} marks={marks}/>;
 }
 /** The reveal chart: the same candles with the indicators Meeple used and every trade it made. */
 type Pane='rsi'|'macd'|'adx';
@@ -119,7 +107,7 @@ function Game({session:s,scenes,scene,bestOnly,last,onScene}:{session:Session;sc
   <header className="arena-heading"><div><h1>{scene==='demo'?'Guest demo':'Can you beat Meeple?'}</h1><p>{scene==='demo'?'One fixed practice session with sample prices. Play it, then see how Meeple played it. Nothing is saved.':bestOnly?(last&&scenes.some(x=>x.label.includes(last.date))?'Trade Meeple’s last session or its best trades from the last 7 days. Then see how it played them.':'These are Meeple’s best trades from the last 7 days. Trade the same hour, then see how it played it.'):'Trade this hour first. Then see how Meeple played it.'}</p></div><span className="sample-badge">{mock?'SAMPLE SESSION':sim?'REAL CANDLES · SIMULATED OPTIONS':'RECORDED SESSION'}</span></header>
   {last?<LastSession last={last}/>:null}
   {scenes.length>1?<div className="scene-picker" role="group" aria-label="Choose a scene">{scenes.map(x=><button type="button" key={x.id} aria-pressed={x.id===scene} onClick={()=>onScene(x.id)}>{x.label}</button>)}</div>:null}
-  <div className="arena-workspace"><div className="arena-left"><section className="chart-panel"><div className="chart-heading"><div><b>{s.underlying}</b><span>{s.dateLabel} · 1-minute candles</span></div><div><strong>{money(c.close)}</strong><span>{c.timeStr}{mock?'':' ET'}</span></div></div><Chart s={s} state={state}/><div className="chart-legend"><span><i className="up-dot"/> Rising</span><span><i className="down-dot"/> Falling</span>{c.vwap?<span style={{color:'#6f5fcf'}}>● VWAP</span>:null}{state.trades.length||p?<span style={{color:YOU}}>● You bought ■ You sold</span>:null}</div></section>
+  <div className="arena-workspace"><div className="arena-left"><div className="pl-embed"><Chart s={s} state={state} live={playing&&!state.done} perSecond={speed}/></div>
   <section className="playback"><div className="playback-buttons"><button className="btn primary" disabled={state.done} onClick={()=>setPlaying(x=>!x)}>{playing&&!state.done?'Ⅱ Pause':'▶ Play'}</button><button className="btn" disabled={playing||state.done} onClick={()=>setState(x=>step(s,x))}>+1 min</button><select aria-label="Playback speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1}>Normal</option><option value={5}>Fast</option><option value={10}>Fastest</option></select></div><div className="replay-progress"><progress aria-label="Replay progress" value={state.index-s.startIndex+1} max={s.candles.length-s.startIndex}/><span>{state.index-s.startIndex+1} / {s.candles.length-s.startIndex}</span></div><button className="text-button" onClick={reset}>Restart</button></section></div>
   <aside className="order-panel"><div className="desk-stats"><div><span>Account</span><b>{money(equity(s,state))}</b></div><div><span>Your return</span><b className={result>=0?'positive':'negative'}>{pct(result)}</b></div></div>
   <p className="fill-notice" role="status" aria-live="polite">{notice?<span key={notice.id} className={`fill-${notice.tone}`}>{notice.text}</span>:null}</p>
