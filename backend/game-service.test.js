@@ -110,4 +110,22 @@ test('selected window completes a zero-trade game before the rest of the day', a
  test('all three selected windows stop before later historical candles',async()=>{
  for(const durationMinutes of [60,90,120]){const f=fixture();await f.command('start',{...start,durationMinutes});const r=await f.command('state',{gameId:GAME},START+durationMinutes*1000);assert.equal(r.status,'finished');assert.equal(r.candles.length,durationMinutes+1);assert.equal(f.repo.stored.state.cursor,durationMinutes)}
  });
+test('preview shows the day up to the chosen start without quotes or a saved game', async () => {
+  const f = fixture();
+  const preview = await f.command('preview', { index: 'SPY', startIndex: 30 });
+  assert.equal(preview.candles.length, 31);
+  assert.equal(preview.candles.at(-1).time, f.day.frames[30].time);
+  assert.ok(preview.candles.every(c => c.quotes === undefined));
+  assert.equal(preview.contracts, undefined);
+  assert.equal(f.repo.stored, null);
+});
+test('preview only accepts start times that setup offers', async () => {
+  const f = fixture();
+  const setup = await f.command('setup', { index: 'SPY' });
+  const last = setup.startTimes.at(-1).index;
+  assert.equal((await f.command('preview', { index: 'SPY', startIndex: last })).candles.length, last + 1);
+  for (const startIndex of [last + 1, 180, -1, 1.5, '3', undefined]) await assert.rejects(() => f.command('preview', { index: 'SPY', startIndex }), /Invalid start time/);
+  await assert.rejects(() => f.command('preview', { index: 'QQQ', startIndex: 0 }), /Market day unavailable/);
+  await assert.rejects(() => f.command('preview', { index: 'SPY', startIndex: 0 }, START, 'not-an-account'), /Sign in/);
+});
 test('games already pinned to v1 can still advance after activating v2',async()=>{const f=fixture();await f.command('start',start);f.repo.stored.state.strategyVersion='meeple-replay-active-v1';f.repo.stored.state.brain=null;const result=await f.command('state',{gameId:GAME},START+1000);assert.equal(result.strategyVersion,'meeple-replay-active-v1');assert.equal(result.status,'active')});

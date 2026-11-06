@@ -32,6 +32,16 @@ async function gameCommand({ accountId, action, input, now, repository }) {
     return { date: day.date, index: day.symbol, pricing: day.pricing, speeds: [60, 120, 300], durations: [60, 90, 120],
       startTimes: day.frames.map((f, index) => ({ index, time: f.time })).filter(f => f.time + 60 * 60_000 <= day.frames.at(-1).time) };
   }
+  if (action === 'preview') {
+    const market = await repository.market(input.index);
+    if (!market) throw new Error('Market day unavailable');
+    const day = await repository.day(market.storage_path);
+    // Only start times that setup offers, so the preview never reaches the last hour of the day.
+    const start = input.startIndex;
+    if (!Number.isInteger(start) || start < 0 || start >= day.frames.length || day.frames[start].time + 60 * 60_000 > day.frames.at(-1).time) throw new Error('Invalid start time');
+    // Candles up to the chosen start, without option quotes: the same bars a session shows when it begins.
+    return { date: day.date, index: day.symbol, startIndex: start, candles: day.frames.slice(0, start + 1).map(({ quotes, ...bar }) => bar) };
+  }
   if (action === 'start') {
     const strategy=activeStrategy;
     validId(input.requestId);

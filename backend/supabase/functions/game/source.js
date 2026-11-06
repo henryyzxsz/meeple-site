@@ -75,7 +75,7 @@ Deno.serve(async request => {
     const input = raw ? JSON.parse(raw) : Object.fromEntries(url.searchParams);
     if (!input || typeof input !== 'object' || Array.isArray(input)) return reply({ error: 'Invalid request' }, 400);
     const action = input.action;
-    if (!['setup','start','state','order','finish','comparison','abandon'].includes(action)) return reply({ error: 'Unknown action' }, 400);
+    if (!['setup','preview','start','state','order','finish','comparison','abandon'].includes(action)) return reply({ error: 'Unknown action' }, 400);
     if (['start','order','finish','abandon'].includes(action) && request.method !== 'POST') return reply({ error: 'Use POST' }, 405);
     const result = await gameCommand({ accountId: user.id, action, input, now: Date.now(), repository });
     return reply(result);

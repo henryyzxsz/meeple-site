@@ -17,8 +17,10 @@ const KEY='meeple-play-indicators';
 function saved():Set<Ind>{try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(v))return new Set(v.filter((x:string):x is Ind=>IND.some(i=>i.id===x)))}catch{}return new Set<Ind>(['vwap','trend'])}
 const short=(t:number)=>clock(t).replace(/ [AP]M/,'');
 
-export default function PlayChart({bars,startIndex,endIndex,live,perSecond,marks,focus,symbol,dateText,label,children}:{bars:Bar[];startIndex:number;endIndex:number;live:boolean;perSecond:number;marks:Mark[];focus?:{from:number;to:number}|null;symbol:string;dateText:string;label:string;children?:ReactNode}){
- const [inds,setInds]=useState<Set<Ind>>(saved),[look,setLook]=useState(30),[hover,setHover]=useState<number|null>(null),[progress,setProgress]=useState(1),[W,setW]=useState(940);
+/** A price the player marked in their plan, drawn across the chart. */
+export interface Level {price:number;label:string;color:string}
+export default function PlayChart({bars,startIndex,endIndex,live,perSecond,marks,focus,symbol,dateText,label,children,whole,ahead=0,aheadLabel,lookLabel='LOOK BACK',levels=[],onPick}:{bars:Bar[];startIndex:number;endIndex:number;live:boolean;perSecond:number;marks:Mark[];focus?:{from:number;to:number}|null;symbol:string;dateText:string;label:string;children?:ReactNode;whole?:boolean;ahead?:number;aheadLabel?:string;lookLabel?:string;levels?:Level[];onPick?:(price:number)=>void}){
+ const [inds,setInds]=useState<Set<Ind>>(saved),[look,setLook]=useState(30),[hover,setHover]=useState<number|null>(null),[hoverY,setHoverY]=useState<number|null>(null),[progress,setProgress]=useState(1),[W,setW]=useState(940);
  const wrap=useRef<HTMLDivElement>(null),uid=useId().replace(/[^a-zA-Z0-9]/g,'');
  const upto=bars.length-1,latest=bars[upto];
  // The newest candle trades back and forth inside its recorded range before it settles.
@@ -28,20 +30,22 @@ export default function PlayChart({bars,startIndex,endIndex,live,perSecond,marks
  const s=useMemo(()=>series(bars),[bars]);
  if(!latest)return null;
  const toggle=(id:Ind)=>setInds(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);try{localStorage.setItem(KEY,JSON.stringify([...next]))}catch{}return next});
- const start=Math.min(startIndex,upto),from=Math.max(0,start-look),to=Math.max(upto,live?endIndex:upto),n=to-from+1;
+ const start=Math.min(startIndex,upto),from=whole?0:Math.max(0,start-look),to=Math.max(upto,live?endIndex:upto)+ahead,n=to-from+1;
  const L=12,R=W-78,T=34,B=262,slot=(R-L)/n,x=(i:number)=>L+(i-from+.5)*slot,cw=Math.max(1.4,Math.min(12,slot*.62));
  const shown=bars.slice(from,upto+1).map((b,k)=>live&&from+k===upto?formingCandle(b,progress):b),now=shown[shown.length-1];
  const bar=(i:number)=>i===upto?now:bars[i];
  const rangeOn=inds.has('range')&&!!s.range&&latest.time>=s.range.readyAt;
  const vals:number[]=[];shown.forEach(b=>vals.push(b.high,b.low));
  for(let i=from;i<=upto;i++){if(inds.has('vwap')&&s.vwap[i]!=null)vals.push(s.vwap[i]!);if(inds.has('trend'))vals.push(s.ema9[i],s.ema21[i])}
+ levels.forEach(l=>vals.push(l.price));
  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=Math.max((hi-lo)*.08,.05);lo-=pad;hi+=pad;
  const y=(v:number)=>B-(v-lo)/(hi-lo)*(B-T),inside=(v:number)=>v>lo&&v<hi;
  const timeAt=(i:number)=>i<=upto?bars[i].time:latest.time+(i-upto)*60000;
  const step=[1,2,5,10,15,30,60].find(k=>n/k<=Math.max(4,Math.floor(W/110)))??60,ticks:number[]=[];for(let i=from;i<=to;i++)if((i-start)%step===0)ticks.push(i);
  const path=(get:(i:number)=>number|null|undefined)=>{let d='';for(let i=from;i<=upto;i++){const v=get(i);if(v==null)continue;d+=`${d?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`}return d};
  const at=(t:number)=>{let k=-1;for(let i=0;i<=upto;i++){if(bars[i].time<=t)k=i;else break}return k};
- const onMove=(e:PointerEvent<SVGSVGElement>)=>{const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W,i=from+Math.floor((px-L)/slot);setHover(i>=from&&i<=upto?i:null)};
+ const onMove=(e:PointerEvent<SVGSVGElement>)=>{const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W,py=(e.clientY-r.top)/r.height*296,i=from+Math.floor((px-L)/slot);setHover(i>=from&&i<=upto?i:null);setHoverY(onPick&&py>=T-8&&py<=B?py:null)};
+ const priceAt=(py:number)=>lo+(B-py)/(B-T)*(hi-lo);
  const hi_=hover??upto,hb=bar(hi_),col=now.close>=now.open?UP:DOWN;
  const vw=s.vwap[upto],rs=s.rsi[upto];
  const reads:{text:string;tone:string}[]=[];
@@ -55,22 +59,24 @@ export default function PlayChart({bars,startIndex,endIndex,live,perSecond,marks
   <div className="pl-chart-head"><div><b>{symbol}</b><span>{dateText} · 1-minute candles</span></div><div className={`pl-px pl-${now.close>=now.open?'up':'down'}`}><strong>{now.close.toFixed(2)}</strong><span>{live?<><i className="pl-live-dot" aria-hidden="true"/>Live · </>:null}{clock(latest.time)} ET</span></div></div>
   <div className="pl-tools">
    <div className="pl-inds" role="group" aria-label="Indicators">{available.map(i=><button key={i.id} type="button" aria-pressed={inds.has(i.id)} title={i.help} onClick={()=>toggle(i.id)}><i style={{background:i.color}} aria-hidden="true"/>{i.label}</button>)}</div>
-   {start>0?<div className="pl-look" role="radiogroup" aria-label="Look back">{[15,30,60].map((m,k)=><button key={m} type="button" role="radio" aria-checked={look===m} disabled={k>0&&start<=[15,30,60][k-1]} onClick={()=>setLook(m)}>{m}m</button>)}<span>look back</span></div>:null}
+   {start>0&&!whole?<div className="pl-look" role="radiogroup" aria-label="Look back">{[15,30,60].map((m,k)=><button key={m} type="button" role="radio" aria-checked={look===m} disabled={k>0&&start<=[15,30,60][k-1]} onClick={()=>setLook(m)}>{m}m</button>)}<span>look back</span></div>:null}
   </div>
   <p className="pl-ohlc" aria-live="off"><b>{clock(hb.time)}</b><span>O {hb.open.toFixed(2)}</span><span>H {hb.high.toFixed(2)}</span><span>L {hb.low.toFixed(2)}</span><span>C {hb.close.toFixed(2)}</span>{inds.has('vwap')&&s.vwap[hi_]!=null?<span style={{color:'#6f5fcf'}}>VWAP {s.vwap[hi_]!.toFixed(2)}</span>:null}{inds.has('rsi')&&s.rsi[hi_]!=null?<span style={{color:'#1f7a5c'}}>RSI {Math.round(s.rsi[hi_]!)}</span>:null}</p>
   <div ref={wrap} className="pl-plot">
-   <svg className="pl-svg" viewBox={`0 0 ${W} 296`} role="img" aria-label={label} onPointerMove={onMove} onPointerLeave={()=>setHover(null)}>
+   <svg className={`pl-svg${onPick?' pl-pickable':''}`} viewBox={`0 0 ${W} 296`} role="img" aria-label={label} onPointerMove={onMove} onPointerLeave={()=>{setHover(null);setHoverY(null)}} onClick={onPick?e=>{const r=e.currentTarget.getBoundingClientRect(),py=(e.clientY-r.top)/r.height*296;if(py>=T-8&&py<=B)onPick(Math.round(priceAt(py)*100)/100)}:undefined}>
     <defs><linearGradient id={`fut${uid}`} x1="0" x2="1"><stop offset="0" stopColor="#2f62d6" stopOpacity=".07"/><stop offset="1" stopColor="#2f62d6" stopOpacity="0"/></linearGradient></defs>
     {[0,1,2,3,4].map(k=>{const p=lo+(hi-lo)*(k+.5)/5;return <g key={k}><line x1={L} x2={R} y1={y(p)} y2={y(p)} stroke="#e4e8f0" strokeDasharray="2 5"/>{live&&Math.abs(y(p)-y(now.close))<16?null:<text x={R+10} y={y(p)+4} className="pl-ax">{p.toFixed(2)}</text>}</g>})}
-    {start>from?<g><rect x={L} y={T-8} width={Math.max(0,x(start)-slot/2-L)} height={B-T+8} fill="#1b2030" fillOpacity=".035" rx="6"/><text x={L+8} y={T-14} className="pl-ax pl-ax-tag">LOOK BACK</text></g>:null}
+    {start>from?<g><rect x={L} y={T-8} width={Math.max(0,x(start)-slot/2-L)} height={B-T+8} fill="#1b2030" fillOpacity=".035" rx="6"/><text x={L+8} y={T-14} className="pl-ax pl-ax-tag">{lookLabel}</text></g>:null}
     <line x1={x(start)-slot/2} x2={x(start)-slot/2} y1={T-8} y2={B} stroke={YOU} strokeOpacity=".55" strokeDasharray="3 4"/><text x={x(start)-slot/2+6} y={T-14} className="pl-ax pl-ax-start">START {short(bars[start].time)}</text>
     {focus?(()=>{const a=at(focus.from),b=at(focus.to);return a>=from?<rect x={x(a)-slot/2} y={T-8} width={Math.max(slot,x(Math.max(a,b))-x(a)+slot)} height={B-T+8} fill={MEEPLE} fillOpacity=".09" rx="4"/>:null})():null}
-    {live&&upto<to?<g><rect x={x(upto)+slot/2+3} y={T-8} width={Math.max(0,R-x(upto)-slot/2-3)} height={B-T+8} fill={`url(#fut${uid})`} rx="6"/>{R-x(upto)>170?<text x={(x(upto)+R)/2} y={(T+B)/2} textAnchor="middle" className="pl-ax pl-ax-tag">NEXT CANDLES HIDDEN</text>:null}</g>:null}
+    {(live||ahead>0)&&upto<to?<g><rect x={x(upto)+slot/2+3} y={T-8} width={Math.max(0,R-x(upto)-slot/2-3)} height={B-T+8} fill={`url(#fut${uid})`} rx="6"/>{R-x(upto)>170?<text x={(x(upto)+R)/2} y={(T+B)/2} textAnchor="middle" className="pl-ax pl-ax-tag">{aheadLabel??'NEXT CANDLES HIDDEN'}</text>:null}</g>:null}
     {rangeOn&&s.range?[['high',s.range.high],['low',s.range.low]].filter(([,v])=>inside(v as number)).map(([k,v])=><g key={k as string}><line x1={L} x2={R} y1={y(v as number)} y2={y(v as number)} stroke={SLOW} strokeOpacity=".55" strokeDasharray="6 4"/><text x={R-6} y={y(v as number)-5} textAnchor="end" className="pl-ax pl-ax-halo" style={{fill:SLOW}}>Opening range {k}</text></g>):null}
     {inds.has('vwap')?<path d={path(i=>s.vwap[i])} fill="none" stroke="#6f5fcf" strokeWidth="1.6" className="pl-ind-line"/>:null}
     {inds.has('trend')?<><path d={path(i=>s.ema9[i])} fill="none" stroke={YOU} strokeWidth="1.3" className="pl-ind-line"/><path d={path(i=>s.ema21[i])} fill="none" stroke={SLOW} strokeWidth="1.3" className="pl-ind-line"/></>:null}
     {shown.map((c,k)=>{const i=from+k,color=c.close>=c.open?UP:DOWN,live_=live&&i===upto;return <g key={bars[i].time} className={live_?'pl-live-candle':i===upto?'':'pl-candle'}><line x1={x(i)} x2={x(i)} y1={y(c.high)} y2={y(c.low)} stroke={color} strokeWidth={live_?1.6:1}/><rect x={x(i)-cw/2} y={Math.min(y(c.open),y(c.close))} width={cw} height={Math.max(1.4,Math.abs(y(c.open)-y(c.close)))} rx={cw>5?1.5:0} fill={color}/></g>})}
+    {levels.map((l,k)=><g key={k} className="pl-level"><line x1={L} x2={R} y1={y(l.price)} y2={y(l.price)} stroke={l.color} strokeWidth="1.4" strokeDasharray="7 4"/><text x={L+6} y={y(l.price)-5} className="pl-ax pl-ax-halo pl-level-text" style={{fill:l.color}}>{l.label} {l.price.toFixed(2)}</text></g>)}
     {hover!==null?<line x1={x(hover)} x2={x(hover)} y1={T-8} y2={B} stroke="#1b2030" strokeOpacity=".28"/>:null}
+    {onPick&&hoverY!==null?<g className="pl-pick" pointerEvents="none"><line x1={L} x2={R} y1={hoverY} y2={hoverY} stroke={YOU} strokeDasharray="3 3"/><rect x={R+3} y={hoverY-10} width="66" height="20" rx="6" fill={YOU}/><text x={R+36} y={hoverY+4} textAnchor="middle" className="pl-now-text">{priceAt(hoverY).toFixed(2)}</text><text x={R-6} y={hoverY-6} textAnchor="end" className="pl-ax pl-ax-halo" style={{fill:YOU}}>Click to mark this price</text></g>:null}
     {marks.map((m,k)=>{const i=at(m.time);if(i<from)return null;const b=bar(i),cx=x(i),z=Math.max(3.2,Math.min(4.6,slot*.42)),buy=m.side==='buy',off=m.who==='meeple'?z*3.2:0;
      const ty=Math.max(T-6,Math.min(B+12,buy?y(b.low)+5+off:y(b.high)-5-off));
      const fill=m.who==='meeple'?MEEPLE:buy?YOU:m.result==null?'#1b2030':m.result>=0?UP:DOWN;
@@ -88,7 +94,7 @@ export default function PlayChart({bars,startIndex,endIndex,live,perSecond,marks
    </svg>:null}
   </div>
   <div className="pl-read">{reads.length?<><span className="pl-read-label">Quick read</span>{reads.map(r=><span key={r.text} className={`pl-pill pl-pill-${r.tone}`}>{r.text}</span>)}</>:<span className="pl-read-label">Turn on an indicator above for a quick read.</span>}</div>
-  <div className="pl-legend"><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 7H1z" fill={YOU}/></svg>Your buy</span><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9L1 2h8z" fill={UP}/></svg>Your sell, with its result</span>{marks.some(m=>m.who==='meeple')?<span><i className="pl-dot-meeple"/>Meeple’s trades</span>:null}{children}<span className="pl-legend-note">Historical prices · simulated fills</span></div>
+  <div className="pl-legend">{live||marks.length?<><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 7H1z" fill={YOU}/></svg>Your buy</span><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9L1 2h8z" fill={UP}/></svg>Your sell, with its result</span></>:null}{marks.some(m=>m.who==='meeple')?<span><i className="pl-dot-meeple"/>Meeple’s trades</span>:null}{children}<span className="pl-legend-note">Historical prices · simulated fills</span></div>
   <details className="pl-ind-help"><summary>What do these indicators mean?</summary><ul>{available.map(i=><li key={i.id}><b style={{color:i.color}}>{i.label}</b> {i.help}</li>)}</ul><p>Indicators describe what already happened. Use them as clues, not predictions.</p></details>
  </section>;
 }

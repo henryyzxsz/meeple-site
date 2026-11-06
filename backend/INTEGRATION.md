@@ -13,6 +13,7 @@ Current CORS origins: https://themeeple.vercel.app and http://localhost:4189. Go
 | action | Other input | Output |
 | --- | --- | --- |
 | setup | index | Recorded date, pricing, speeds `[60,120,300]`, durations `[60,90,120]`, startTimes `{index,time}`. |
+| preview | index, startIndex | Candles from the open up to an offered start time, without quotes. Saves nothing and starts no clock. |
 | start | index, startIndex, durationMinutes, speed, requestId | New public run; abandons another active run on that account. |
 | state | gameId | Reached candles, current contract quotes, player's account, revealed Brain thoughts. |
 | order | gameId, requestId, legs | Server-checked run after the action. |

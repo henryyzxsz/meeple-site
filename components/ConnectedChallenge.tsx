@@ -3,7 +3,8 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Session as AuthSession} from '../ui-build/node_modules/@supabase/supabase-js';
 import MeepleDemo from './MeepleChallenge';
 import PlayChart,{type Mark} from './PlayChart';
-import {closedTrades,series,viewsAt,leanOf,type Closed,type View} from './indicators';
+import {closedTrades,series,viewsAt,leanOf,type Bar,type Closed,type View} from './indicators';
+import {PlanStep,PlanCard,PlanReview,levelLines,EMPTY_PLAN,type Plan} from './PlanSession';
 import {supabase,gameRequest,command,timeET,type Run,type Setup,type Review,type Summary,type Fill,type Contract} from './meeple-client';
 const money=(v:number)=>v.toLocaleString('en-US',{style:'currency',currency:'USD'});
 const signed=(v:number)=>`${v>=0?'+':'−'}${money(Math.abs(v))}`;
@@ -98,6 +99,8 @@ function AccountGame({session}:{session:AuthSession}){
  const [index,setIndex]=useState('SPY'),[setup,setSetup]=useState<Setup|null>(null),[startIndex,setStartIndex]=useState(0),[duration,setDuration]=useState(60),[speed,setSpeed]=useState(60);
  const [run,setRun]=useState<Run|null>(null),[review,setReview]=useState<Review|null>(null),[summary,setSummary]=useState<Summary|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [kind,setKind]=useState('call'),[contract,setContract]=useState(''),[short,setShort]=useState(''),[spread,setSpread]=useState(false),[quantity,setQuantity]=useState(1),[showBrain,setShowBrain]=useState(true);
+ // Step 2 of 3: the day so far and the player's plan, before the server clock starts.
+ const [phase,setPhase]=useState<'choose'|'plan'>('choose'),[plan,setPlan]=useState<Plan>(EMPTY_PLAN),[played,setPlayed]=useState<Plan|null>(null),[preview,setPreview]=useState<Bar[]|null>(null),[previewNote,setPreviewNote]=useState(''),planFor=useRef('');
  const [toast,setToast]=useState<{id:number;text:string;tone:string}|null>(null),[pick,setPick]=useState(0),[show,setShow]=useState<'both'|'meeple'|'you'>('both');
  const actionBusy=useRef(false),lock=useRef(false),runRef=useRef<Run|null>(null),mounted=useRef(true),pending=useRef<Record<string,unknown>|null>(null),setupRef=useRef<HTMLElement>(null),compareRef=useRef<HTMLElement>(null),brainRef=useRef<HTMLDivElement>(null),seenFills=useRef({id:'',count:0});
  // A short notice for every new fill. Sells that close something show the money and percent made.
@@ -150,6 +153,15 @@ function AccountGame({session}:{session:AuthSession}){
  const positions=run?Object.entries(run.player.positions).filter(([,q])=>q!==0):[];
  const verdict=review?(review.result.playerReturn>review.result.meepleReturn?'win':review.result.playerReturn===review.result.meepleReturn?'tie':'lose'):'';
  const playAgain=()=>setupRef.current?.scrollIntoView({behavior:'smooth',block:'start'});
+ useEffect(()=>{if(running){setPhase('choose');window.scrollTo({top:0,behavior:'smooth'})}},[running]);
+ async function openPlan(){
+  if(!selectedTime)return;const key=`${index}|${selectedTime.index}`;
+  if(planFor.current!==key){setPlan(EMPTY_PLAN);planFor.current=key}
+  setPhase('plan');setPreview(null);setPreviewNote('');setError('');window.scrollTo({top:0,behavior:'smooth'});
+  try{const r=await gameRequest<{candles:Bar[]}>({action:'preview',index,startIndex:selectedTime.index});if(mounted.current&&planFor.current===key)setPreview(r.candles??[])}
+  catch(e){const m=errorText(e);if(mounted.current&&planFor.current===key)setPreviewNote(/unknown action/i.test(m)?'The day preview needs a small update on the game server, so it isn’t available yet. You can still plan your lean, your levels and your rules.':`Couldn’t load the day so far. ${m}`)}
+ }
+ const budgetHit=!!played?.budget&&estimate!==null&&canOrder&&Math.abs(estimate)>played.budget;
 
  const setupPanel=<section className="pl-card pl-setup" ref={setupRef} aria-labelledby="pl-setup-title"><p className="pl-eyebrow">{finished?'Play again':'New session'}</p><h2 id="pl-setup-title">{finished?'Play another session':'Choose your session'}</h2>
   <div className="pl-field"><span className="pl-label" id="pl-index-label">Index</span><div className="pl-indexes" role="radiogroup" aria-labelledby="pl-index-label">{INDEXES.map(([sym,name])=>{const saved=summary?.today.some(t=>t.index_symbol===sym),open=summary?.unlockedIndexes.includes(sym);return <button key={sym} type="button" role="radio" aria-checked={index===sym} onClick={()=>setIndex(sym)}><b>{sym}</b><small>{name}</small>{saved?<em>Saved today</em>:null}{open?<em className="pl-em-unlock">Unlocked</em>:null}</button>})}</div></div>
@@ -157,13 +169,18 @@ function AccountGame({session}:{session:AuthSession}){
   <Seg label="Length" value={duration} options={[[60,'60 min'],[90,'90 min'],[120,'120 min']]} onChange={setDuration}/></div>
   <Seg label="Speed" value={speed} options={[[60,'1 candle/sec'],[120,'2 / sec'],[300,'5 / sec']]} onChange={setSpeed}/>
   <p className="pl-recorded">{setup?<>Recorded market day: <b>{longDate(setup.date)}</b></>:'Loading the recorded market day…'}</p>
-  <button type="button" className="pl-btn pl-btn-go" disabled={blocked||!setup||!selectedTime} onClick={()=>void mutate({action:'start',index,startIndex:selectedTime.index,durationMinutes:duration,speed})}>Start <span aria-hidden="true">→</span></button>
+  <button type="button" className="pl-btn pl-btn-go" disabled={blocked||!setup||!selectedTime} onClick={()=>void openPlan()}>Next: plan your session <span aria-hidden="true">→</span></button>
   <ul className="pl-rules"><li>You start with <b>$10,000</b>. Every new session resets it.</li><li>Each candle is one market minute. The session runs on its own and can’t be paused.</li><li>When your window ends, open positions close automatically.</li><li>Leaving the page resets the run. Saved results stay.</li></ul>
  </section>;
 
+ const alertBox=error||pending.current?<div className="pl-alert" role="alert"><span>{error||'An action didn’t finish.'}</span>{pending.current&&!busy?<button type="button" className="pl-btn pl-btn-soft" onClick={()=>void mutate(pending.current!)}>Retry that action</button>:null}</div>:null;
+ if(!running&&phase==='plan'&&selectedTime)return <div className="pl">{alertBox}
+  <PlanStep symbol={index} dateText={setup?longDate(setup.date):''} start={selectedTime.time} duration={duration} speed={speed} preview={preview} note={previewNote} plan={plan} onPlan={setPlan} busy={blocked} onBack={()=>{setPhase('choose');window.setTimeout(()=>setupRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),60)}} onStart={()=>{setPlayed(plan);void mutate({action:'start',index,startIndex:selectedTime.index,durationMinutes:duration,speed})}}/>
+ </div>;
+
  return <div className="pl">
   <header className="pl-head"><div><p className="pl-eyebrow">Play</p><h1>Can you beat Meeple?</h1><p>Same recorded market. Same $10,000. Your decisions.</p></div><span className="pl-badge">Historical prices · simulated fills</span></header>
-  {error||pending.current?<div className="pl-alert" role="alert"><span>{error||'An action didn’t finish.'}</span>{pending.current&&!busy?<button type="button" className="pl-btn pl-btn-soft" onClick={()=>void mutate(pending.current!)}>Retry that action</button>:null}</div>:null}
+  {alertBox}
 
   {run&&running?<section className="pl-score" aria-label="Your account">
    <div className="pl-score-main"><span>Account value</span><b>{money(run.player.equity)}</b></div>
@@ -180,6 +197,7 @@ function AccountGame({session}:{session:AuthSession}){
    <div className={`pl-bignum pl-${tone(run.result?.playerReturn??0)}`}>{pct(run.result?.playerReturn??0)}</div>
    <p className="pl-sub">Final account {money(run.player.equity)}, from $10,000.</p>
    <p className={`pl-saved${run.savedResult?.saved?' pl-saved-yes':''}`}>{run.savedResult?.saved?`Saved as today’s ${run.index} result.`:'Practice run, not saved. Your first full session per index each Eastern day is saved, and finishing early doesn’t use it up.'}</p>
+   <PlanReview plan={played} bars={run.candles} startIndex={run.startIndex} symbol={run.index} fills={run.player.trades}/>
    <div className="pl-actions">{!review?<button type="button" className="pl-btn pl-btn-go" disabled={busy} onClick={()=>void compare()}>See how you did against Meeple <span aria-hidden="true">→</span></button>:null}<button type="button" className="pl-btn pl-btn-soft" onClick={playAgain}>Play another session</button></div>
   </section>:null}
 
@@ -189,7 +207,7 @@ function AccountGame({session}:{session:AuthSession}){
    <div className="pl-show" role="radiogroup" aria-label="Trades on the chart">{([['both','Both'],['meeple','Meeple'],['you','You']] as const).map(([v,t])=><button key={v} type="button" role="radio" aria-checked={show===v} onClick={()=>setShow(v)}>{t}</button>)}</div>
    <PlayChart bars={run.candles} startIndex={run.startIndex} endIndex={run.endIndex} live={false} perSecond={1} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles with ${show==='both'?'your trades and Meeple’s':show==='you'?'your trades':'Meeple’s trades'}`}
     marks={[...(show!=='meeple'?marksFor(review.playerTrades,'you',run.contracts):[]),...(show!=='you'?marksFor(review.meepleTrades,'meeple',run.contracts):[])]}
-    focus={show!=='you'?(()=>{const t=closedTrades(review.meepleTrades)[pick];return t?{from:t.opened,to:t.closed}:null})():null}/>
+    levels={show!=='meeple'?levelLines(played):[]} focus={show!=='you'?(()=>{const t=closedTrades(review.meepleTrades)[pick];return t?{from:t.opened,to:t.closed}:null})():null}/>
    <MeepleStory run={run} review={review} pick={pick} onPick={i=>{setPick(i);setShow(v=>v==='you'?'both':v)}}/>
    <div className="pl-two"><div><h3><i className="pl-dot-you"/>Your trades</h3><ClosedList fills={review.playerTrades} contracts={run.contracts} empty="You didn’t close any trades in this session."/></div><div><h3><i className="pl-dot-meeple"/>Meeple’s trades</h3><ClosedList fills={review.meepleTrades} contracts={run.contracts} empty="Meeple stayed in cash: no entry passed its checks during this window."/></div></div>
    <details className="pl-fills"><summary>Every fill, both sides</summary><div className="pl-two"><div><h3>You</h3><TradeTable trades={review.playerTrades} contracts={run.contracts} label="Your fills"/></div><div><h3>Meeple</h3><TradeTable trades={review.meepleTrades} contracts={run.contracts} label="Meeple’s fills"/></div></div></details>
@@ -197,14 +215,14 @@ function AccountGame({session}:{session:AuthSession}){
   </section>:null}
 
   {run&&running?<div className="pl-stage">
-   <PlayChart bars={run.candles} startIndex={run.startIndex} endIndex={run.endIndex} live perSecond={run.speed/60} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles through ${timeET(run.candles.at(-1)!.time)} ET, with your trades`} marks={marksFor(run.player.trades,'you',run.contracts)}/>
+   <div className="pl-stage-left"><PlayChart bars={run.candles} startIndex={run.startIndex} endIndex={run.endIndex} live perSecond={run.speed/60} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles through ${timeET(run.candles.at(-1)!.time)} ET, with your trades`} marks={marksFor(run.player.trades,'you',run.contracts)} levels={levelLines(played)}/><PlanCard plan={played} budgetHit={budgetHit}/></div>
    <section className="pl-card pl-ticket" aria-labelledby="pl-ticket-title"><h2 id="pl-ticket-title">Place a trade</h2>
     <Seg label="Option" value={kind} options={[['call','Call · expects up'],['put','Put · expects down']]} onChange={v=>{setKind(v);setContract('');setShort('')}}/>
     <Seg label="Trade type" value={spread?'spread':'single'} options={[['single','Single option'],['spread','Vertical spread']]} onChange={v=>setSpread(v==='spread')}/>
     <ContractRows name="pl-buy" legend={spread?'Buy this contract':'Contract'} contracts={available} value={chosen?.symbol??''} onPick={setContract} price="ask"/>
     {spread?<ContractRows name="pl-sell" legend="Sell this contract" contracts={available.filter(c=>c.symbol!==chosen?.symbol)} value={shortChosen?.symbol??''} onPick={setShort} price="bid"/>:null}
     <div className="pl-qty"><label htmlFor="pl-qty">Quantity</label><div><button type="button" aria-label="One fewer" disabled={quantity<=1} onClick={()=>setQuantity(q=>Math.max(1,q-1))}>−</button><input id="pl-qty" type="number" inputMode="numeric" min={1} step={1} value={quantity} onChange={e=>setQuantity(Math.max(1,Math.floor(Number(e.target.value)||1)))}/><button type="button" aria-label="One more" onClick={()=>setQuantity(q=>q+1)}>+</button></div></div>
-    {estimate!==null&&canOrder?<p className="pl-est">About {money(Math.abs(estimate))} at current quotes{spread?' (net)':''}. The server sets the actual fill.</p>:null}
+    {estimate!==null&&canOrder?<p className="pl-est">About {money(Math.abs(estimate))} at current quotes{spread?' (net)':''}. The server sets the actual fill.{budgetHit?<b className="pl-over"> That’s above your {money(played!.budget!).replace('.00','')} plan limit.</b>:null}</p>:null}
     <button type="button" className={`pl-btn pl-btn-trade pl-${kind}`} disabled={blocked||!canOrder} onClick={()=>void mutate({action:'order',gameId:run.id,legs:[{contract:chosen!.symbol,side:'buy',quantity},...(spread?[{contract:shortChosen!.symbol,side:'sell',quantity}]:[])]})}>{spread?'Open spread':kind==='call'?'Buy call':'Buy put'}</button>
     <p className="pl-hint">Buys fill at the simulated ask, sells at the simulated bid. Stale or missing quotes can’t be traded.</p>
    </section>

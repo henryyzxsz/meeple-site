@@ -658,6 +658,14 @@ var require_game_service = __commonJS({
           startTimes: day2.frames.map((f, index) => ({ index, time: f.time })).filter((f) => f.time + 60 * 6e4 <= day2.frames.at(-1).time)
         };
       }
+      if (action === "preview") {
+        const market = await repository.market(input.index);
+        if (!market) throw new Error("Market day unavailable");
+        const day2 = await repository.day(market.storage_path);
+        const start = input.startIndex;
+        if (!Number.isInteger(start) || start < 0 || start >= day2.frames.length || day2.frames[start].time + 60 * 6e4 > day2.frames.at(-1).time) throw new Error("Invalid start time");
+        return { date: day2.date, index: day2.symbol, startIndex: start, candles: day2.frames.slice(0, start + 1).map(({ quotes, ...bar }) => bar) };
+      }
       if (action === "start") {
         const strategy2 = activeStrategy;
         validId(input.requestId);
@@ -853,7 +861,7 @@ Deno.serve(async (request) => {
     const input = raw ? JSON.parse(raw) : Object.fromEntries(url.searchParams);
     if (!input || typeof input !== "object" || Array.isArray(input)) return reply({ error: "Invalid request" }, 400);
     const action = input.action;
-    if (!["setup", "start", "state", "order", "finish", "comparison", "abandon"].includes(action)) return reply({ error: "Unknown action" }, 400);
+    if (!["setup", "preview", "start", "state", "order", "finish", "comparison", "abandon"].includes(action)) return reply({ error: "Unknown action" }, 400);
     if (["start", "order", "finish", "abandon"].includes(action) && request.method !== "POST") return reply({ error: "Use POST" }, 405);
     const result = await gameCommand({ accountId: user.id, action, input, now: Date.now(), repository });
     return reply(result);
