@@ -54,7 +54,7 @@ export function PlanStep({symbol,dateText,start,duration,speed,preview,premarket
     </dl>:null}
     {charted?<PlayChart bars={preview!} premarket={premarket} startIndex={preview!.length-1} endIndex={preview!.length-1} live={false} perSecond={1} whole ahead={duration} aheadLabel={`YOUR ${duration} MINUTES START HERE`} lookLabel="EARLIER TODAY" symbol={symbol} dateText={dateText} label={`${symbol} from ${pm?'premarket':'the open'} to ${startText} ET, with your marked levels`} marks={[]} levels={levelLines(plan)} onPick={p=>add(p)}/>
      :<div className="pl-card pl-nopreview"><h2>The day so far</h2><p>{note||(preview?'This session starts at the open, so there are no earlier candles today, and premarket isn’t recorded for this day. Plan from your bias and your rules.':'Loading the day so far…')}</p></div>}
-    {charted&&!pm&&premarketSource!=='late'?<p className="pl-hint">Premarket candles aren’t recorded for this day.</p>:pm&&premarketSource==='yahoo'?<p className="pl-hint">Premarket candles are from Yahoo Finance. The session uses the game’s recorded prices, so the two can differ by a few cents.</p>:null}
+    {charted&&!pm&&premarketSource!=='late'?<p className="pl-hint">Premarket candles aren’t recorded for this day.</p>:pm&&premarketSource==='yahoo'?<p className="pl-hint">Premarket candles are mostly from Yahoo Finance. The session uses the game’s recorded prices, so the two can differ by a few cents.</p>:null}
    </div>
    <div className="pl-card pl-planform">
     <div className="pl-plan-meter"><span>Your plan</span><div aria-hidden="true">{parts.map((p,i)=><i key={i} className={p?'on':''}/>)}</div><b>{done} of 4</b></div>

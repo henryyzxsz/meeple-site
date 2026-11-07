@@ -152,6 +152,19 @@ function AccountGame({session}:{session:AuthSession}){
   if(closed.length){const pnl=closed.reduce((a,c)=>a+c.pnl,0),cost=closed.reduce((a,c)=>a+c.entry*c.quantity*100,0),c=closed[0];setToast({id:Date.now(),tone:tone(pnl),text:`${c.automatic?'Closed':c.long?'Sold':'Bought back'} ${closed.length>1?`${closed.length} legs`:`${c.quantity} × ${describe(c.contract,run.contracts)}`}${c.automatic?' at session end':''} · ${signed(pnl)} (${pct(cost?pnl/cost*100:0)})`})}
   else setToast({id:Date.now(),tone:'you',text:fresh.map(f=>`${f.side==='buy'?'Bought':'Sold'} ${f.quantity} × ${describe(f.contract,run.contracts)} at ${money(f.price)}`).join(' · ')});
  },[run]);
+ // The page asks the server once a second, so new candles land in uneven bursts. The live chart takes them one at a time at
+ // the session's own pace instead. At 2 and 5 a second it keeps a small buffer (under half a second) so a slow reply doesn't
+ // stall it: it eases off a little when the buffer runs low and speeds up a little when it grows. If it falls a few seconds behind (say the tab was hidden), it catches up at once.
+ const [paced,setPaced]=useState({id:'',count:0}),released=useRef(0);
+ useEffect(()=>{
+  if(!run)return;const total=run.candles.length,perSec=run.speed/60,queue=total-paced.count,hold=perSec>1?Math.floor(perSec/2):0;
+  if(paced.id!==run.id||run.status!=='active'||queue<0||queue>Math.max(4,perSec*3)){if(paced.id!==run.id||paced.count!==total)setPaced({id:run.id,count:total});return}
+  if(queue<=hold)return;
+  const step=1000/perSec*(perSec===1?.9:queue>hold+perSec?.8:queue<=hold+1?1.2:1);
+  const t=window.setTimeout(()=>{released.current=performance.now();setPaced(p=>({id:p.id,count:p.count+1}))},Math.max(0,released.current+step-performance.now()));
+  return()=>window.clearTimeout(t);
+ },[run,paced]);
+ const liveBars=useMemo(()=>!run?NO_BARS:paced.id===run.id&&paced.count<run.candles.length?run.candles.slice(0,Math.max(run.startIndex+1,paced.count)):run.candles,[run,paced]);
  useEffect(()=>{if(!toast)return;const t=window.setTimeout(()=>setToast(null),5000);return()=>window.clearTimeout(t)},[toast]);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
  async function refreshSummary(){const {data,error}=await supabase.rpc('meeple_my_summary');if(!error&&mounted.current)setSummary(data as Summary)}
@@ -204,16 +217,21 @@ function AccountGame({session}:{session:AuthSession}){
   if(!selectedTime)return;const key=`${index}|${selectedTime.index}`;
   if(planFor.current!==key){setPlan(EMPTY_PLAN);planFor.current=key}
   setPhase('plan');setPreview(null);setPreviewNote('');setError('');window.scrollTo({top:0,behavior:'smooth'});
-  try{const r=await gameRequest<{date:string;candles:Bar[];premarket?:Bar[]}>({action:'preview',index,startIndex:selectedTime.index});if(!mounted.current||planFor.current!==key)return;setPreview(r.candles??[]);
+  try{const r=await gameRequest<{date:string;candles:Bar[];premarket?:Bar[]}>({action:'preview',index,startIndex:selectedTime.index});if(!mounted.current||planFor.current!==key)return;
    // Premarket only helps when little of the day has happened yet. Later starts plan from the open, which keeps the chart clean.
-   if(etMinute(selectedTime.time)>PREMARKET_UNTIL){setEarly({key,bars:NO_BARS,source:'late'});return}
-   if(r.premarket?.length){setEarly({key,bars:r.premarket,source:''});return}
-   // Days recorded before the server kept premarket: borrow the same morning from Yahoo Finance, for the chart only.
-   const open=r.candles?.[0]?.time,y=open?await fetch(`/api/premarket?symbol=${index}&date=${r.date}`).then(x=>x.ok?x.json():null).catch(()=>null) as {bars:Bar[]}|null:null;
+   if(etMinute(selectedTime.time)>PREMARKET_UNTIL){setPreview(r.candles??[]);setEarly({key,bars:NO_BARS,source:'late'});return}
+   // The server's premarket comes from IEX, which often has only a few scattered trades. Yahoo Finance usually has every
+   // minute from 4:00, so the chart uses whichever has more candles. Either way it's for the chart only.
+   const own=r.premarket??[],open=r.candles?.[0]?.time;
+   const y=own.length<200&&open?await fetch(`/api/premarket?symbol=${index}&date=${r.date}`).then(x=>x.ok?x.json():null).catch(()=>null) as {bars:Bar[]}|null:null;
    // Kept only if it meets the session where it opens (within 2%), so a mismatched feed can't distort the chart.
    const first=r.candles[0],near=(y?.bars?.length??0)>0&&Math.abs(y!.bars[y!.bars.length-1].close/first.open-1)<=.02;
-   const bars=near?y!.bars.filter(b=>open&&b.time<=open-60000):[];
-   if(mounted.current&&planFor.current===key)setEarly({key,bars:bars.length?bars:NO_BARS,source:bars.length?'yahoo':''})}
+   const borrowed=near?y!.bars.filter(b=>open&&b.time<=open-60000):[];
+   // Yahoo tends to skip 9:15 to 9:30, so any server candles after Yahoo's last one fill that stretch.
+   const after=borrowed.length?own.filter(b=>b.time>borrowed[borrowed.length-1].time):[];
+   const use=borrowed.length>own.length?{bars:[...borrowed,...after],source:'yahoo'}:{bars:own.length?own:NO_BARS,source:''};
+   // The day and its premarket appear together, so the chart never flashes a thinner version first.
+   if(mounted.current&&planFor.current===key){setPreview(r.candles??[]);setEarly({key,...use})}}
   catch(e){const m=errorText(e);if(mounted.current&&planFor.current===key)setPreviewNote(/unknown action/i.test(m)?'The day preview needs a small update on the game server, so it isn’t available yet. You can still plan your lean, your levels and your rules.':`Couldn’t load the day so far. ${m}`)}
  }
  const budgetHit=!!played?.budget&&estimate!==null&&canOrder&&Math.abs(estimate)>played.budget;
@@ -270,7 +288,7 @@ function AccountGame({session}:{session:AuthSession}){
   </section>:null}
 
   {run&&running?<div className="pl-stage">
-   <div className="pl-stage-left"><PlayChart bars={run.candles} startIndex={run.startIndex} endIndex={run.endIndex} live perSecond={run.speed/60} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles through ${timeET(run.candles.at(-1)!.time)} ET, with your trades`} marks={marksFor(run.player.trades,'you',run.contracts)} levels={levelLines(played)} premarket={early.key===`${run.index}|${run.startIndex}`?early.bars:NO_BARS}/>
+   <div className="pl-stage-left"><PlayChart bars={liveBars} startIndex={run.startIndex} endIndex={run.endIndex} live perSecond={run.speed/60} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles through ${timeET(liveBars.at(-1)!.time)} ET, with your trades`} marks={marksFor(run.player.trades,'you',run.contracts)} levels={levelLines(played)} premarket={early.key===`${run.index}|${run.startIndex}`?early.bars:NO_BARS}/>
     <OpenPositions run={run} blocked={blocked} onClose={list=>void closePositions(list)}/>
     <PlanCard plan={played} budgetHit={budgetHit}/></div>
    <section className="pl-card pl-ticket" aria-labelledby="pl-ticket-title"><h2 id="pl-ticket-title">Place a trade</h2>
