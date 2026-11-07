@@ -142,7 +142,7 @@ function AccountGame({session}:{session:AuthSession}){
  const [run,setRun]=useState<Run|null>(null),[review,setReview]=useState<Review|null>(null),[summary,setSummary]=useState<Summary|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [kind,setKind]=useState('call'),[contract,setContract]=useState(''),[short,setShort]=useState(''),[spread,setSpread]=useState(false),[quantity,setQuantity]=useState(1),[showBrain,setShowBrain]=useState(true);
  // Step 2 of 3: the day so far and the player's plan, before the server clock starts.
- const [phase,setPhase]=useState<'choose'|'plan'>('choose'),[plan,setPlan]=useState<Plan>(EMPTY_PLAN),[played,setPlayed]=useState<Plan|null>(null),[preview,setPreview]=useState<Bar[]|null>(null),[previewNote,setPreviewNote]=useState(''),[early,setEarly]=useState<{key:string;bars:Bar[]}>({key:'',bars:NO_BARS}),planFor=useRef('');
+ const [phase,setPhase]=useState<'choose'|'plan'>('choose'),[plan,setPlan]=useState<Plan>(EMPTY_PLAN),[played,setPlayed]=useState<Plan|null>(null),[preview,setPreview]=useState<Bar[]|null>(null),[previewNote,setPreviewNote]=useState(''),[early,setEarly]=useState<{key:string;bars:Bar[];source:string}>({key:'',bars:NO_BARS,source:''}),planFor=useRef('');
  const [toast,setToast]=useState<{id:number;text:string;tone:string}|null>(null),[pick,setPick]=useState(0),[show,setShow]=useState<'both'|'meeple'|'you'>('both');
  const actionBusy=useRef(false),lock=useRef(false),runRef=useRef<Run|null>(null),mounted=useRef(true),pending=useRef<Record<string,unknown>|null>(null),setupRef=useRef<HTMLElement>(null),compareRef=useRef<HTMLElement>(null),brainRef=useRef<HTMLDivElement>(null),seenFills=useRef({id:'',count:0});
  // A short notice for every new fill. Sells that close something show the money and percent made.
@@ -203,7 +203,14 @@ function AccountGame({session}:{session:AuthSession}){
   if(!selectedTime)return;const key=`${index}|${selectedTime.index}`;
   if(planFor.current!==key){setPlan(EMPTY_PLAN);planFor.current=key}
   setPhase('plan');setPreview(null);setPreviewNote('');setError('');window.scrollTo({top:0,behavior:'smooth'});
-  try{const r=await gameRequest<{candles:Bar[];premarket?:Bar[]}>({action:'preview',index,startIndex:selectedTime.index});if(mounted.current&&planFor.current===key){setPreview(r.candles??[]);setEarly({key,bars:r.premarket?.length?r.premarket:NO_BARS})}}
+  try{const r=await gameRequest<{date:string;candles:Bar[];premarket?:Bar[]}>({action:'preview',index,startIndex:selectedTime.index});if(!mounted.current||planFor.current!==key)return;setPreview(r.candles??[]);
+   if(r.premarket?.length){setEarly({key,bars:r.premarket,source:''});return}
+   // Days recorded before the server kept premarket: borrow the same morning from Yahoo Finance, for the chart only.
+   const open=r.candles?.[0]?.time,y=open?await fetch(`/api/premarket?symbol=${index}&date=${r.date}`).then(x=>x.ok?x.json():null).catch(()=>null) as {bars:Bar[]}|null:null;
+   // Kept only if it meets the session where it opens (within 2%), so a mismatched feed can't distort the chart.
+   const first=r.candles[0],near=(y?.bars?.length??0)>0&&Math.abs(y!.bars[y!.bars.length-1].close/first.open-1)<=.02;
+   const bars=near?y!.bars.filter(b=>open&&b.time<=open-60000):[];
+   if(mounted.current&&planFor.current===key)setEarly({key,bars:bars.length?bars:NO_BARS,source:bars.length?'yahoo':''})}
   catch(e){const m=errorText(e);if(mounted.current&&planFor.current===key)setPreviewNote(/unknown action/i.test(m)?'The day preview needs a small update on the game server, so it isn’t available yet. You can still plan your lean, your levels and your rules.':`Couldn’t load the day so far. ${m}`)}
  }
  const budgetHit=!!played?.budget&&estimate!==null&&canOrder&&Math.abs(estimate)>played.budget;
@@ -220,7 +227,7 @@ function AccountGame({session}:{session:AuthSession}){
 
  const alertBox=error||pending.current?<div className="pl-alert" role="alert"><span>{error||'An action didn’t finish.'}</span>{pending.current&&!busy?<button type="button" className="pl-btn pl-btn-soft" onClick={()=>void mutate(pending.current!)}>Retry that action</button>:null}</div>:null;
  if(!running&&phase==='plan'&&selectedTime)return <div className="pl">{alertBox}
-  <PlanStep symbol={index} dateText={setup?longDate(setup.date):''} start={selectedTime.time} duration={duration} speed={speed} preview={preview} premarket={early.key===`${index}|${selectedTime.index}`?early.bars:NO_BARS} note={previewNote} plan={plan} onPlan={setPlan} busy={blocked} onBack={()=>{setPhase('choose');window.setTimeout(()=>setupRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),60)}} onStart={()=>{setPlayed(plan);void mutate({action:'start',index,startIndex:selectedTime.index,durationMinutes:duration,speed})}}/>
+  <PlanStep symbol={index} dateText={setup?longDate(setup.date):''} start={selectedTime.time} duration={duration} speed={speed} preview={preview} premarket={early.key===`${index}|${selectedTime.index}`?early.bars:NO_BARS} premarketSource={early.source} note={previewNote} plan={plan} onPlan={setPlan} busy={blocked} onBack={()=>{setPhase('choose');window.setTimeout(()=>setupRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),60)}} onStart={()=>{setPlayed(plan);void mutate({action:'start',index,startIndex:selectedTime.index,durationMinutes:duration,speed})}}/>
  </div>;
 
  return <div className="pl">

@@ -1,6 +1,6 @@
 // Local preview: `npm run dev`, then open http://localhost:4173.
 // Serves dist/ like Vercel does, using vercel.json for redirects and headers, and runs the API routes that need no keys
-// (news, markets, replay, and the request form, which only logs here). Dashboard and paper-bot data need Vercel's keys, so they 404 locally.
+// (news, markets, premarket, replay, and the request form, which only logs here). Dashboard and paper-bot data need Vercel's keys, so they 404 locally.
 const http = require("http"), fs = require("fs"), path = require("path"), zlib = require("zlib"), Module = require("module");
 const root = path.join(__dirname, ".."), dist = path.join(root, "dist"), port = Number(process.env.PORT) || 4173;
 const config = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
@@ -10,7 +10,7 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const load = Module._load;
 Module._load = function (name, ...rest) { return name === "@vercel/blob" ? { put: async p => (console.log("preview form save", p), {}) } : load.call(this, name, ...rest); };
 
-const routes = Object.fromEntries(["news", "markets", "replay", "request"].map(n => [`/api/${n}`, require(path.join(root, "api", `${n}.js`))]));
+const routes = Object.fromEntries(["news", "markets", "premarket", "replay", "request"].map(n => [`/api/${n}`, require(path.join(root, "api", `${n}.js`))]));
 const matches = (source, url) => new RegExp("^" + source.replace("(.*)", ".*") + "$").test(url);
 
 http.createServer((req, res) => {

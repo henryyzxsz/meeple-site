@@ -30,7 +30,7 @@ function Choice<T extends string|number|null>({label,value,options,onChange}:{la
 }
 
 /** Step 2 of 3: the day so far, then the player's plan, then a countdown into the live session. */
-export function PlanStep({symbol,dateText,start,duration,speed,preview,premarket,note,plan,onPlan,onBack,onStart,busy}:{symbol:string;dateText:string;start:number|null;duration:number;speed:number;preview:Bar[]|null;premarket:Bar[];note:string;plan:Plan;onPlan:(p:Plan)=>void;onBack:()=>void;onStart:()=>void;busy:boolean}){
+export function PlanStep({symbol,dateText,start,duration,speed,preview,premarket,premarketSource,note,plan,onPlan,onBack,onStart,busy}:{symbol:string;dateText:string;start:number|null;duration:number;speed:number;preview:Bar[]|null;premarket:Bar[];premarketSource?:string;note:string;plan:Plan;onPlan:(p:Plan)=>void;onBack:()=>void;onStart:()=>void;busy:boolean}){
  const [count,setCount]=useState<number|null>(null),[typed,setTyped]=useState('');
  const s=useMemo(()=>preview&&preview.length?series(preview):null,[preview]);
  useEffect(()=>{if(count===null)return;if(count===0){setCount(null);onStart();return}const t=window.setTimeout(()=>setCount(c=>c===null?null:c-1),800);return()=>window.clearTimeout(t)},[count]);
@@ -54,7 +54,7 @@ export function PlanStep({symbol,dateText,start,duration,speed,preview,premarket
     </dl>:null}
     {charted?<PlayChart bars={preview!} premarket={premarket} startIndex={preview!.length-1} endIndex={preview!.length-1} live={false} perSecond={1} whole ahead={duration} aheadLabel={`YOUR ${duration} MINUTES START HERE`} lookLabel="EARLIER TODAY" symbol={symbol} dateText={dateText} label={`${symbol} from ${pm?'premarket':'the open'} to ${startText} ET, with your marked levels`} marks={[]} levels={levelLines(plan)} onPick={p=>add(p)}/>
      :<div className="pl-card pl-nopreview"><h2>The day so far</h2><p>{note||(preview?'This session starts at the open, so there are no earlier candles today, and premarket isn’t recorded for this day. Plan from your bias and your rules.':'Loading the day so far…')}</p></div>}
-    {charted&&!pm?<p className="pl-hint">Premarket candles aren’t recorded for this day.</p>:null}
+    {charted&&!pm?<p className="pl-hint">Premarket candles aren’t recorded for this day.</p>:pm&&premarketSource==='yahoo'?<p className="pl-hint">Premarket candles are from Yahoo Finance. The session uses the game’s recorded prices, so the two can differ by a few cents.</p>:null}
    </div>
    <div className="pl-card pl-planform">
     <div className="pl-plan-meter"><span>Your plan</span><div aria-hidden="true">{parts.map((p,i)=><i key={i} className={p?'on':''}/>)}</div><b>{done} of 4</b></div>
