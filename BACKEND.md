@@ -15,7 +15,7 @@ Supabase project https://eiakzdguykdioacednlz.supabase.co hosts the private mark
 | action | Other input | Result |
 | --- | --- | --- |
 | setup | index: SPY / QQQ / IWM | Date, pricing disclosure, startTimes, durations 60/90/120, speeds 60/120/300 |
-| preview | index, startIndex (one of setup's startTimes) | The day's candles from the open up to that start, without option quotes; saves nothing and starts no clock |
+| preview | index, startIndex (one of setup's startTimes) | The day's candles from the open up to that start, plus premarket candles (4:00 ET to the open, empty for days imported before premarket was kept), without option quotes; saves nothing and starts no clock |
 | start | index, startIndex, durationMinutes, speed, requestId | New active game, abandoning the account's prior active game |
 | state | gameId | Current server-timed state; advances due decisions |
 | order | gameId, requestId, legs | Server-priced order; one or two legs |

@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type PointerEvent,type ReactNode} from 'react';
 import {formingCandle} from './candle-motion';
-import {type Bar,series,clock} from './indicators';
+import {type Bar,series,group,clock} from './indicators';
 
 /** A buy or sell drawn on the chart. result is the closed trade's percent, for sells that closed something. */
 export interface Mark {time:number;side:'buy'|'sell';who:'you'|'meeple';title:string;result?:number}
@@ -19,15 +19,29 @@ const short=(t:number)=>clock(t).replace(/ [AP]M/,'');
 
 /** A price the player marked in their plan, drawn across the chart. */
 export interface Level {price:number;label:string;color:string}
-export default function PlayChart({bars,startIndex,endIndex,live,perSecond,marks,focus,symbol,dateText,label,children,whole,ahead=0,aheadLabel,lookLabel='LOOK BACK',levels=[],onPick}:{bars:Bar[];startIndex:number;endIndex:number;live:boolean;perSecond:number;marks:Mark[];focus?:{from:number;to:number}|null;symbol:string;dateText:string;label:string;children?:ReactNode;whole?:boolean;ahead?:number;aheadLabel?:string;lookLabel?:string;levels?:Level[];onPick?:(price:number)=>void}){
+const NONE:Bar[]=[];
+type Lines={vwap:(number|null)[];ema9:(number|null)[];ema21:(number|null)[];rsi:(number|null)[];range:ReturnType<typeof series>['range']};
+/** bars are the session's 1-minute candles. premarket candles (before 9:30) are drawn first, shaded, with no indicators. */
+export default function PlayChart({bars:raw,premarket=NONE,startIndex:rawStart,endIndex:rawEnd,live,perSecond,marks,focus,symbol,dateText,label,children,whole,ahead:aheadMinutes=0,aheadLabel,lookLabel='LOOK BACK',levels=[],onPick}:{bars:Bar[];premarket?:Bar[];startIndex:number;endIndex:number;live:boolean;perSecond:number;marks:Mark[];focus?:{from:number;to:number}|null;symbol:string;dateText:string;label:string;children?:ReactNode;whole?:boolean;ahead?:number;aheadLabel?:string;lookLabel?:string;levels?:Level[];onPick?:(price:number)=>void}){
  const [inds,setInds]=useState<Set<Ind>>(saved),[look,setLook]=useState(30),[hover,setHover]=useState<number|null>(null),[hoverY,setHoverY]=useState<number|null>(null),[progress,setProgress]=useState(1),[W,setW]=useState(940);
+ // The whole-day view can switch to 5-minute candles so a long morning stays readable.
+ const [size,setSize]=useState<1|5>(()=>whole&&raw.length+premarket.length>150?5:1),m=whole?size:1;
  const wrap=useRef<HTMLDivElement>(null),uid=useId().replace(/[^a-zA-Z0-9]/g,'');
+ // Indicators always come from the 1-minute session candles, then sit on the last minute of each drawn candle.
+ const v=useMemo(()=>{
+  const s1=series(raw);
+  if(!premarket.length&&m===1)return {bars:raw,s:s1 as Lines,pre:0,map:(i:number)=>i};
+  const P=m===1?premarket:group(premarket,m).map(g=>g.bar),R=m===1?raw.map((bar,last)=>({bar,last})):group(raw,m);
+  const pick=(a:(number|null)[])=>[...P.map(()=>null),...R.map(g=>a[g.last])];
+  const map=(i:number)=>i<raw.length?P.length+Math.max(0,R.findIndex(g=>g.last>=i)):P.length+R.length-1+Math.ceil((i-raw.length+1)/m);
+  return {bars:[...P,...R.map(g=>g.bar)],s:{vwap:pick(s1.vwap),ema9:pick(s1.ema9),ema21:pick(s1.ema21),rsi:pick(s1.rsi),range:s1.range} as Lines,pre:P.length,map};
+ },[raw,premarket,m]);
+ const bars=v.bars,s=v.s,startIndex=v.map(rawStart),endIndex=v.map(rawEnd),ahead=Math.ceil(aheadMinutes/m);
  const upto=bars.length-1,latest=bars[upto];
  // The newest candle trades back and forth inside its recorded range before it settles.
  useLayoutEffect(()=>{if(!live||window.matchMedia('(prefers-reduced-motion: reduce)').matches){setProgress(1);return}let frame=0,last=0;const started=performance.now(),duration=Math.min(950,1000/perSecond);setProgress(0);const tick=(now:number)=>{if(now-last>=32){setProgress(Math.min(1,(now-started)/duration));last=now}if(now-started<duration)frame=requestAnimationFrame(tick);else setProgress(1)};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame)},[latest?.time,live,perSecond]);
  // Draw at the size it's shown, so labels stay readable on phones.
  useEffect(()=>{const el=wrap.current;if(!el||typeof ResizeObserver==='undefined')return;const ro=new ResizeObserver(([e])=>setW(Math.round(Math.max(480,Math.min(1100,e.contentRect.width)))));ro.observe(el);return()=>ro.disconnect()},[]);
- const s=useMemo(()=>series(bars),[bars]);
  if(!latest)return null;
  const toggle=(id:Ind)=>setInds(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);try{localStorage.setItem(KEY,JSON.stringify([...next]))}catch{}return next});
  const start=Math.min(startIndex,upto),from=whole?0:Math.max(0,start-look),to=Math.max(upto,live?endIndex:upto)+ahead,n=to-from+1;
@@ -36,11 +50,13 @@ export default function PlayChart({bars,startIndex,endIndex,live,perSecond,marks
  const bar=(i:number)=>i===upto?now:bars[i];
  const rangeOn=inds.has('range')&&!!s.range&&latest.time>=s.range.readyAt;
  const vals:number[]=[];shown.forEach(b=>vals.push(b.high,b.low));
- for(let i=from;i<=upto;i++){if(inds.has('vwap')&&s.vwap[i]!=null)vals.push(s.vwap[i]!);if(inds.has('trend'))vals.push(s.ema9[i],s.ema21[i])}
+ for(let i=from;i<=upto;i++){if(inds.has('vwap')&&s.vwap[i]!=null)vals.push(s.vwap[i]!);if(inds.has('trend')&&s.ema9[i]!=null)vals.push(s.ema9[i]!,s.ema21[i]!)}
  levels.forEach(l=>vals.push(l.price));
  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=Math.max((hi-lo)*.08,.05);lo-=pad;hi+=pad;
  const y=(v:number)=>B-(v-lo)/(hi-lo)*(B-T),inside=(v:number)=>v>lo&&v<hi;
- const timeAt=(i:number)=>i<=upto?bars[i].time:latest.time+(i-upto)*60000;
+ const timeAt=(i:number)=>i<=upto?bars[i].time:latest.time+(i-upto)*60000*m;
+ // Shaded zones before the start: premarket, then the session so far. Labels only where they fit.
+ const pre=v.pre>from?v.pre:0,openX=pre?x(Math.min(pre,start))-slot/2:L,preTag=pre?'PREMARKET':'',dayTag=pre?(whole?'FROM THE OPEN':'OPEN'):lookLabel;
  const step=[1,2,5,10,15,30,60].find(k=>n/k<=Math.max(4,Math.floor(W/110)))??60,ticks:number[]=[];for(let i=from;i<=to;i++)if((i-start)%step===0)ticks.push(i);
  const path=(get:(i:number)=>number|null|undefined)=>{let d='';for(let i=from;i<=upto;i++){const v=get(i);if(v==null)continue;d+=`${d?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`}return d};
  const at=(t:number)=>{let k=-1;for(let i=0;i<=upto;i++){if(bars[i].time<=t)k=i;else break}return k};
@@ -50,23 +66,25 @@ export default function PlayChart({bars,startIndex,endIndex,live,perSecond,marks
  const vw=s.vwap[upto],rs=s.rsi[upto];
  const reads:{text:string;tone:string}[]=[];
  if(inds.has('vwap')&&vw!=null)reads.push(latest.close>=vw?{text:'Above VWAP',tone:'up'}:{text:'Below VWAP',tone:'down'});
- if(inds.has('trend'))reads.push(s.ema9[upto]>=s.ema21[upto]?{text:'Uptrend: fast line above slow',tone:'up'}:{text:'Downtrend: fast line below slow',tone:'down'});
+ if(inds.has('trend')&&s.ema9[upto]!=null)reads.push(s.ema9[upto]!>=s.ema21[upto]!?{text:'Uptrend: fast line above slow',tone:'up'}:{text:'Downtrend: fast line below slow',tone:'down'});
  if(inds.has('range')&&s.range)reads.push(!rangeOn?{text:'Opening range still forming',tone:'flat'}:latest.close>s.range.high?{text:'Above the opening range',tone:'up'}:latest.close<s.range.low?{text:'Below the opening range',tone:'down'}:{text:'Inside the opening range',tone:'flat'});
  if(inds.has('rsi')&&rs!=null){const r=Math.round(rs);reads.push(r>=70?{text:`RSI ${r}: stretched up`,tone:'flat'}:r<=30?{text:`RSI ${r}: stretched down`,tone:'flat'}:r>=55?{text:`RSI ${r}: buyers have momentum`,tone:'up'}:r<=45?{text:`RSI ${r}: sellers have momentum`,tone:'down'}:{text:`RSI ${r}: undecided`,tone:'flat'})}
  const available=IND.filter(i=>(i.id!=='vwap'||s.vwap.some(v=>v!=null))&&(i.id!=='range'||!!s.range));
  const ry=(v:number)=>82-v/100*70;
  return <section className="pl-card pl-chart" aria-label={`${symbol} chart`}>
-  <div className="pl-chart-head"><div><b>{symbol}</b><span>{dateText} · 1-minute candles</span></div><div className={`pl-px pl-${now.close>=now.open?'up':'down'}`}><strong>{now.close.toFixed(2)}</strong><span>{live?<><i className="pl-live-dot" aria-hidden="true"/>Live · </>:null}{clock(latest.time)} ET</span></div></div>
+  <div className="pl-chart-head"><div><b>{symbol}</b><span>{dateText} · {m}-minute candles{v.pre?' · premarket shaded':''}</span></div><div className={`pl-px pl-${now.close>=now.open?'up':'down'}`}><strong>{now.close.toFixed(2)}</strong><span>{live?<><i className="pl-live-dot" aria-hidden="true"/>Live · </>:null}{clock(latest.time)} ET</span></div></div>
   <div className="pl-tools">
    <div className="pl-inds" role="group" aria-label="Indicators">{available.map(i=><button key={i.id} type="button" aria-pressed={inds.has(i.id)} title={i.help} onClick={()=>toggle(i.id)}><i style={{background:i.color}} aria-hidden="true"/>{i.label}</button>)}</div>
    {start>0&&!whole?<div className="pl-look" role="radiogroup" aria-label="Look back">{[15,30,60].map((m,k)=><button key={m} type="button" role="radio" aria-checked={look===m} disabled={k>0&&start<=[15,30,60][k-1]} onClick={()=>setLook(m)}>{m}m</button>)}<span>look back</span></div>:null}
+   {whole?<div className="pl-look" role="radiogroup" aria-label="Candle size">{([1,5] as const).map(k=><button key={k} type="button" role="radio" aria-checked={m===k} onClick={()=>setSize(k)}>{k} min</button>)}<span>candles</span></div>:null}
   </div>
   <p className="pl-ohlc" aria-live="off"><b>{clock(hb.time)}</b><span>O {hb.open.toFixed(2)}</span><span>H {hb.high.toFixed(2)}</span><span>L {hb.low.toFixed(2)}</span><span>C {hb.close.toFixed(2)}</span>{inds.has('vwap')&&s.vwap[hi_]!=null?<span style={{color:'#6f5fcf'}}>VWAP {s.vwap[hi_]!.toFixed(2)}</span>:null}{inds.has('rsi')&&s.rsi[hi_]!=null?<span style={{color:'#1f7a5c'}}>RSI {Math.round(s.rsi[hi_]!)}</span>:null}</p>
   <div ref={wrap} className="pl-plot">
    <svg className={`pl-svg${onPick?' pl-pickable':''}`} viewBox={`0 0 ${W} 296`} role="img" aria-label={label} onPointerMove={onMove} onPointerLeave={()=>{setHover(null);setHoverY(null)}} onClick={onPick?e=>{const r=e.currentTarget.getBoundingClientRect(),py=(e.clientY-r.top)/r.height*296;if(py>=T-8&&py<=B)onPick(Math.round(priceAt(py)*100)/100)}:undefined}>
     <defs><linearGradient id={`fut${uid}`} x1="0" x2="1"><stop offset="0" stopColor="#2f62d6" stopOpacity=".07"/><stop offset="1" stopColor="#2f62d6" stopOpacity="0"/></linearGradient></defs>
     {[0,1,2,3,4].map(k=>{const p=lo+(hi-lo)*(k+.5)/5;return <g key={k}><line x1={L} x2={R} y1={y(p)} y2={y(p)} stroke="#e4e8f0" strokeDasharray="2 5"/>{live&&Math.abs(y(p)-y(now.close))<16?null:<text x={R+10} y={y(p)+4} className="pl-ax">{p.toFixed(2)}</text>}</g>})}
-    {start>from?<g><rect x={L} y={T-8} width={Math.max(0,x(start)-slot/2-L)} height={B-T+8} fill="#1b2030" fillOpacity=".035" rx="6"/><text x={L+8} y={T-14} className="pl-ax pl-ax-tag">{lookLabel}</text></g>:null}
+    {pre?<g><rect x={L} y={T-8} width={Math.max(0,openX-L)} height={B-T+8} fill="#6f5fcf" fillOpacity=".07" rx="6"/>{openX-L>96?<text x={L+8} y={T-14} className="pl-ax pl-ax-tag pl-ax-pre">{preTag}</text>:null}{pre<start?<line x1={openX} x2={openX} y1={T-8} y2={B} stroke="#1b2030" strokeOpacity=".3"/>:null}</g>:null}
+    {start>Math.max(from,pre)?<g><rect x={openX} y={T-8} width={Math.max(0,x(start)-slot/2-openX)} height={B-T+8} fill="#1b2030" fillOpacity=".035" rx="6"/>{x(start)-slot/2-openX>(pre?120:0)?<text x={openX+8} y={T-14} className="pl-ax pl-ax-tag">{dayTag}</text>:null}</g>:null}
     <line x1={x(start)-slot/2} x2={x(start)-slot/2} y1={T-8} y2={B} stroke={YOU} strokeOpacity=".55" strokeDasharray="3 4"/><text x={x(start)-slot/2+6} y={T-14} className="pl-ax pl-ax-start">START {short(bars[start].time)}</text>
     {focus?(()=>{const a=at(focus.from),b=at(focus.to);return a>=from?<rect x={x(a)-slot/2} y={T-8} width={Math.max(slot,x(Math.max(a,b))-x(a)+slot)} height={B-T+8} fill={MEEPLE} fillOpacity=".09" rx="4"/>:null})():null}
     {(live||ahead>0)&&upto<to?<g><rect x={x(upto)+slot/2+3} y={T-8} width={Math.max(0,R-x(upto)-slot/2-3)} height={B-T+8} fill={`url(#fut${uid})`} rx="6"/>{R-x(upto)>170?<text x={(x(upto)+R)/2} y={(T+B)/2} textAnchor="middle" className="pl-ax pl-ax-tag">{aheadLabel??'NEXT CANDLES HIDDEN'}</text>:null}</g>:null}

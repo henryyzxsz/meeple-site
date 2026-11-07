@@ -457,6 +457,30 @@
 .pl-notes{margin-top:8px;color:var(--pl-sub);font-size:14px;line-height:1.6}
 .pl-notes summary{cursor:pointer;font-weight:600;color:var(--pl-ink)}
 
+/* Premarket on the plan chart */
+.pl-ax-pre{fill:#5b4bc4}
+.pl-daystats .pl-ds-pre{background:#f7f5ff;border-color:#6f5fcf33}
+
+/* Open positions, right under the live chart */
+.pl-open{padding:16px 20px}
+.pl-open-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:10px}
+.pl-open h2{font-size:16px!important;margin:0!important;margin-right:auto!important}
+.pl-open-total{font:600 15px "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.pl-open-total small{color:var(--pl-sub);font:500 12px "Space Grotesk",sans-serif}
+.pl-open .pl-empty{margin:0}
+.pl-open-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.pl-open-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 12px 10px 14px;border-radius:16px;background:#f7f8fc;border:1px solid #1b203012;animation:pl-in .4s var(--pl-ease) both}
+.pl-open-list b{display:block;font-size:15px}
+.pl-open-list small{color:var(--pl-sub);font-size:13px}
+.pl-btn-close{min-height:38px;padding:0 18px;font-size:14px;background:#fff;border-color:#b4433c66;color:#b4433c}
+.pl-btn-close:hover:not(:disabled){background:#fdf2f1;box-shadow:0 12px 24px -16px #b4433c99}
+
+/* Max quantity */
+.pl-qty{flex-wrap:wrap}
+.pl-qty .pl-max{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 14px;border-radius:999px;border-color:#2f62d655;color:var(--pl-blue);font:600 14px "Space Grotesk",sans-serif}
+.pl-qty .pl-max small{color:var(--pl-sub);font:500 12px "IBM Plex Mono",monospace}
+.pl-qty .pl-max:hover:not(:disabled){background:#f4f7ff}
+
 @media (max-width:1000px){
  .pl-score{grid-template-columns:repeat(4,minmax(0,1fr));position:static}
  .pl-progress{grid-column:1/-2}
@@ -487,6 +511,9 @@
  .pl-tlist p{grid-column:1/-1}
  .pl-step{grid-template-columns:minmax(0,1fr);gap:2px}
  .pl-closed li{align-items:flex-start}
+ .pl-open{padding:14px 16px}
+ .pl-open-list li{grid-template-columns:minmax(0,1fr) auto}
+ .pl-open-list .pl-btn-close{grid-column:1/-1;width:100%}
  .pl-gate-card{border-radius:24px}
  .pl-gate-points{display:none}
  .pl-plan-go{position:sticky;bottom:0;z-index:4;margin:0 -16px;padding:12px 16px;background:#f7f8fcf0}

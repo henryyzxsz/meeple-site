@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Session as AuthSession} from '../ui-build/node_modules/@supabase/supabase-js';
 import MeepleDemo from './MeepleChallenge';
 import PlayChart,{type Mark} from './PlayChart';
-import {closedTrades,series,viewsAt,leanOf,type Bar,type Closed,type View} from './indicators';
+import {closedTrades,openBook,series,viewsAt,leanOf,type Bar,type Closed,type View} from './indicators';
 import {PlanStep,PlanCard,PlanReview,levelLines,EMPTY_PLAN,type Plan} from './PlanSession';
 import {supabase,gameRequest,command,timeET,type Run,type Setup,type Review,type Summary,type Fill,type Contract} from './meeple-client';
 const money=(v:number)=>v.toLocaleString('en-US',{style:'currency',currency:'USD'});
@@ -22,6 +22,48 @@ function describe(symbol:string,contracts:Contract[]){
  return m?`${m[4]==='C'?'Call':'Put'} $${+m[5]/1000} · ${shortDate(`20${m[1]}-${m[2]}-${m[3]}`)}`:symbol;
 }
 const quoteNote=(c:Contract)=>!c.quote?'No quote':c.quote.tradable===false?'Stale':'';
+const NO_BARS:Bar[]=[];
+const parts=(symbol:string)=>{const m=symbol.match(/^([A-Z]+)(\d{6})([CP])(\d{8})$/);return m?{root:m[1],expiry:m[2],kind:m[3],strike:+m[4]/1000}:null};
+type Leg={contract:string;side:'buy'|'sell';quantity:number};
+
+// The server's collateral rule: a short needs cash behind it unless a long of the same index, expiry and type covers it.
+function collateral(positions:Record<string,number>){
+ let total=0;const longs=new Map(Object.entries(positions).filter(([,q])=>q>0));
+ for(const [symbol,q] of Object.entries(positions)){if(q>=0)continue;const s=parts(symbol);if(!s)continue;let open=-q;
+  for(const [l,lq] of longs){if(!open)break;const p=parts(l);if(!p||lq<=0||p.root!==s.root||p.expiry!==s.expiry||p.kind!==s.kind)continue;const c=Math.min(open,lq);total+=Math.abs(s.strike-p.strike)*100*c;longs.set(l,lq-c);open-=c}
+  if(open){if(s.kind==='C')return Infinity;total+=s.strike*100*open}}
+ return total;
+}
+/** The most contracts the cash covers under the server's rules. Prices carry a 2% cushion, since the quote can move before the order fills. */
+function maxQuantity(cash:number,positions:Record<string,number>,legs:{contract:string;side:'buy'|'sell';price:number}[]){
+ const fits=(q:number)=>{const next={...positions};let left=cash;for(const l of legs){const d=l.side==='buy'?q:-q;next[l.contract]=(next[l.contract]??0)+d;left-=d*l.price*(l.side==='buy'?1.02:.98)*100}return left>=collateral(next)};
+ if(!legs.length||!fits(1))return 0;let lo=1,hi=2;while(hi<100000&&fits(hi)){lo=hi;hi*=2}
+ while(hi-lo>1){const mid=Math.floor((lo+hi)/2);if(fits(mid))lo=mid;else hi=mid}
+ return lo;
+}
+
+interface Holding {key:string;title:string;detail:string;legs:Leg[];pnl:number|null;pct:number|null;ready:boolean}
+/** Open positions as the player closes them: a short paired with a long of the same type and expiry is a spread, closed in one order.
+ * Profit is from the average fill price to the current bid (longs) or ask (shorts). Spreads and shorts come first, so Close all never leaves a short uncovered. */
+function holdings(run:Run):Holding[]{
+ const pos=Object.entries(run.player.positions).filter(([,q])=>q!==0),book=openBook(run.player.trades),used=new Set<string>(),out:Holding[]=[];
+ const quote=(s:string)=>run.contracts.find(c=>c.symbol===s)?.quote??null;
+ const leg=(s:string,q:number)=>{const k=quote(s),b=book[s];return {ready:!!k&&k.tradable!==false,price:k?(q>0?k.bid:k.ask):null,pnl:k&&b?(q>0?k.bid-b.avg:b.avg-k.ask)*Math.abs(q)*100:null,cost:b?b.avg*q*100:0}};
+ const add=(key:string,title:string,detail:string,list:[string,number][])=>{const ls=list.map(([s,q])=>leg(s,q)),pnl=ls.every(l=>l.pnl!=null)?ls.reduce((a,l)=>a+l.pnl!,0):null,cost=Math.abs(ls.reduce((a,l)=>a+l.cost,0));
+  out.push({key,title,detail,legs:list.map(([s,q])=>({contract:s,side:q>0?'sell':'buy',quantity:Math.abs(q)})),pnl,pct:pnl!=null&&cost>=1?pnl/cost*100:null,ready:ls.every(l=>l.ready)})};
+ for(const [s,q] of pos){if(q>=0)continue;const a=parts(s),pair=pos.find(([x,lq])=>{const b=parts(x);return lq===-q&&!used.has(x)&&!!a&&!!b&&b.kind===a.kind&&b.expiry===a.expiry&&b.strike!==a.strike});
+  if(!pair||!a)continue;used.add(s);used.add(pair[0]);const b=parts(pair[0])!,kind=a.kind==='C'?'Call':'Put';
+  add(s+pair[0],`${pair[1]} × ${kind} spread $${b.strike} / $${a.strike}`,`Long $${b.strike}, short $${a.strike} · ${shortDate(`20${a.expiry.slice(0,2)}-${a.expiry.slice(2,4)}-${a.expiry.slice(4)}`)}`,[[pair[0],pair[1]],[s,q]])}
+ for(const [s,q] of [...pos].sort((a,b)=>a[1]-b[1])){if(used.has(s))continue;const l=leg(s,q);add(s,`${q>0?'Long':'Short'} ${Math.abs(q)} × ${describe(s,run.contracts)}`,l.price==null?'No current quote':`${q>0?'Bid':'Ask'} ${money(l.price)}${l.ready?'':' · stale'}`,[[s,q]])}
+ return out;
+}
+function OpenPositions({run,blocked,onClose}:{run:Run;blocked:boolean;onClose:(list:Holding[])=>void}){
+ const list=holdings(run),total=list.reduce((a,h)=>a+(h.pnl??0),0);
+ return <section className="pl-card pl-open" aria-labelledby="pl-open-title"><div className="pl-open-head"><h2 id="pl-open-title">Open positions</h2>{list.length?<span className={`pl-open-total pl-${tone(total)}`}>{signed(total)} <small>if closed now</small></span>:null}{list.length>1?<button type="button" className="pl-btn pl-btn-soft pl-btn-small" disabled={blocked||list.some(h=>!h.ready)} onClick={()=>onClose(list)}>Close all</button>:null}</div>
+  {list.length?<ul className="pl-open-list">{list.map(h=><li key={h.key}><div><b>{h.title}</b><small>{h.detail}</small></div><div className="pl-pnl">{h.pnl!=null?<><b className={`pl-${tone(h.pnl)}`}>{signed(h.pnl)}</b>{h.pct!=null?<span className={`pl-pct pl-pct-${tone(h.pnl)}`}>{pct(h.pct)}</span>:null}</>:null}</div><button type="button" className="pl-btn pl-btn-close" disabled={blocked||!h.ready} title={h.ready?'Close at the current price':'This contract has no fresh price right now'} onClick={()=>onClose([h])}>Close</button></li>)}</ul>
+  :<p className="pl-empty">No open positions. When you buy, it shows up here with a Close button.</p>}
+ </section>;
+}
 
 function TradeTable({trades,contracts,label}:{trades:Fill[];contracts:Contract[];label:string}){
  if(!trades.length)return <p className="pl-empty">No trades in this session.</p>;
@@ -100,7 +142,7 @@ function AccountGame({session}:{session:AuthSession}){
  const [run,setRun]=useState<Run|null>(null),[review,setReview]=useState<Review|null>(null),[summary,setSummary]=useState<Summary|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [kind,setKind]=useState('call'),[contract,setContract]=useState(''),[short,setShort]=useState(''),[spread,setSpread]=useState(false),[quantity,setQuantity]=useState(1),[showBrain,setShowBrain]=useState(true);
  // Step 2 of 3: the day so far and the player's plan, before the server clock starts.
- const [phase,setPhase]=useState<'choose'|'plan'>('choose'),[plan,setPlan]=useState<Plan>(EMPTY_PLAN),[played,setPlayed]=useState<Plan|null>(null),[preview,setPreview]=useState<Bar[]|null>(null),[previewNote,setPreviewNote]=useState(''),planFor=useRef('');
+ const [phase,setPhase]=useState<'choose'|'plan'>('choose'),[plan,setPlan]=useState<Plan>(EMPTY_PLAN),[played,setPlayed]=useState<Plan|null>(null),[preview,setPreview]=useState<Bar[]|null>(null),[previewNote,setPreviewNote]=useState(''),[early,setEarly]=useState<{key:string;bars:Bar[]}>({key:'',bars:NO_BARS}),planFor=useRef('');
  const [toast,setToast]=useState<{id:number;text:string;tone:string}|null>(null),[pick,setPick]=useState(0),[show,setShow]=useState<'both'|'meeple'|'you'>('both');
  const actionBusy=useRef(false),lock=useRef(false),runRef=useRef<Run|null>(null),mounted=useRef(true),pending=useRef<Record<string,unknown>|null>(null),setupRef=useRef<HTMLElement>(null),compareRef=useRef<HTMLElement>(null),brainRef=useRef<HTMLDivElement>(null),seenFills=useRef({id:'',count:0});
  // A short notice for every new fill. Sells that close something show the money and percent made.
@@ -131,10 +173,13 @@ function AccountGame({session}:{session:AuthSession}){
  useEffect(()=>{const el=brainRef.current;if(el)el.scrollTop=el.scrollHeight},[run?.brain.thoughts.length,showBrain]);
  async function claimAction(){if(actionBusy.current)return false;actionBusy.current=true;setBusy(true);while(lock.current)await new Promise(resolve=>window.setTimeout(resolve,20));if(!mounted.current){actionBusy.current=false;return false}lock.current=true;return true}
  async function mutate(payload:Record<string,unknown>){
-  if(!await claimAction())return;setError('');
-  const request=pending.current??{...payload,requestId:command()};pending.current=request;
-  try{const next=await gameRequest<Run>(request);pending.current=null;accept(next);setReview(null)}catch(e){setError(errorText(e));if(!errorText(e).startsWith('Connection interrupted'))pending.current=null}finally{lock.current=false;actionBusy.current=false;setBusy(false)}
+  if(!await claimAction())return false;setError('');
+  const request=pending.current??{...payload,requestId:command()};pending.current=request;let ok=false;
+  try{const next=await gameRequest<Run>(request);pending.current=null;accept(next);setReview(null);ok=true}catch(e){setError(errorText(e));if(!errorText(e).startsWith('Connection interrupted'))pending.current=null}finally{lock.current=false;actionBusy.current=false;setBusy(false)}
+  return ok;
  }
+ // One order per position, spreads as both legs together. Stops at the first refusal.
+ async function closePositions(list:Holding[]){if(!run)return;for(const h of list){if(runRef.current?.status!=='active'||!await mutate({action:'order',gameId:run.id,legs:h.legs}))break}}
  async function compare(){if(!run||!await claimAction())return;setError('');try{setReview(await gameRequest<Review>({action:'comparison',gameId:run.id}));setPick(0);setShow('both');window.setTimeout(()=>compareRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),60)}catch(e){setError(errorText(e))}finally{lock.current=false;actionBusy.current=false;setBusy(false)}}
  const available=run?.contracts.filter(c=>c.type===kind)??[];
  const usable=available.filter(c=>!quoteNote(c));
@@ -148,9 +193,9 @@ function AccountGame({session}:{session:AuthSession}){
  const canOrder=!!chosen&&(!spread||!!shortChosen);
  // A rough guide from the quotes on screen. The server prices every fill, and only its numbers move your account.
  const estimate=chosen?.quote?(chosen.quote.ask-(spread&&shortChosen?.quote?shortChosen.quote.bid:0))*quantity*100:null;
+ const most=run&&canOrder&&chosen?.quote?maxQuantity(run.player.cash,run.player.positions,[{contract:chosen.symbol,side:'buy',price:chosen.quote.ask},...(spread&&shortChosen?.quote?[{contract:shortChosen.symbol,side:'sell' as const,price:shortChosen.quote.bid}]:[])]):0;
  const elapsed=run?Math.min(run.durationMinutes,Math.max(0,Math.round((run.candles.at(-1)!.time-run.candles[run.startIndex].time)/60000))):0;
  const playerReturn=run?(run.player.equity/10000-1)*100:0;
- const positions=run?Object.entries(run.player.positions).filter(([,q])=>q!==0):[];
  const verdict=review?(review.result.playerReturn>review.result.meepleReturn?'win':review.result.playerReturn===review.result.meepleReturn?'tie':'lose'):'';
  const playAgain=()=>setupRef.current?.scrollIntoView({behavior:'smooth',block:'start'});
  useEffect(()=>{if(running){setPhase('choose');window.scrollTo({top:0,behavior:'smooth'})}},[running]);
@@ -158,7 +203,7 @@ function AccountGame({session}:{session:AuthSession}){
   if(!selectedTime)return;const key=`${index}|${selectedTime.index}`;
   if(planFor.current!==key){setPlan(EMPTY_PLAN);planFor.current=key}
   setPhase('plan');setPreview(null);setPreviewNote('');setError('');window.scrollTo({top:0,behavior:'smooth'});
-  try{const r=await gameRequest<{candles:Bar[]}>({action:'preview',index,startIndex:selectedTime.index});if(mounted.current&&planFor.current===key)setPreview(r.candles??[])}
+  try{const r=await gameRequest<{candles:Bar[];premarket?:Bar[]}>({action:'preview',index,startIndex:selectedTime.index});if(mounted.current&&planFor.current===key){setPreview(r.candles??[]);setEarly({key,bars:r.premarket?.length?r.premarket:NO_BARS})}}
   catch(e){const m=errorText(e);if(mounted.current&&planFor.current===key)setPreviewNote(/unknown action/i.test(m)?'The day preview needs a small update on the game server, so it isn’t available yet. You can still plan your lean, your levels and your rules.':`Couldn’t load the day so far. ${m}`)}
  }
  const budgetHit=!!played?.budget&&estimate!==null&&canOrder&&Math.abs(estimate)>played.budget;
@@ -175,7 +220,7 @@ function AccountGame({session}:{session:AuthSession}){
 
  const alertBox=error||pending.current?<div className="pl-alert" role="alert"><span>{error||'An action didn’t finish.'}</span>{pending.current&&!busy?<button type="button" className="pl-btn pl-btn-soft" onClick={()=>void mutate(pending.current!)}>Retry that action</button>:null}</div>:null;
  if(!running&&phase==='plan'&&selectedTime)return <div className="pl">{alertBox}
-  <PlanStep symbol={index} dateText={setup?longDate(setup.date):''} start={selectedTime.time} duration={duration} speed={speed} preview={preview} note={previewNote} plan={plan} onPlan={setPlan} busy={blocked} onBack={()=>{setPhase('choose');window.setTimeout(()=>setupRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),60)}} onStart={()=>{setPlayed(plan);void mutate({action:'start',index,startIndex:selectedTime.index,durationMinutes:duration,speed})}}/>
+  <PlanStep symbol={index} dateText={setup?longDate(setup.date):''} start={selectedTime.time} duration={duration} speed={speed} preview={preview} premarket={early.key===`${index}|${selectedTime.index}`?early.bars:NO_BARS} note={previewNote} plan={plan} onPlan={setPlan} busy={blocked} onBack={()=>{setPhase('choose');window.setTimeout(()=>setupRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),60)}} onStart={()=>{setPlayed(plan);void mutate({action:'start',index,startIndex:selectedTime.index,durationMinutes:duration,speed})}}/>
  </div>;
 
  return <div className="pl">
@@ -215,22 +260,24 @@ function AccountGame({session}:{session:AuthSession}){
   </section>:null}
 
   {run&&running?<div className="pl-stage">
-   <div className="pl-stage-left"><PlayChart bars={run.candles} startIndex={run.startIndex} endIndex={run.endIndex} live perSecond={run.speed/60} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles through ${timeET(run.candles.at(-1)!.time)} ET, with your trades`} marks={marksFor(run.player.trades,'you',run.contracts)} levels={levelLines(played)}/><PlanCard plan={played} budgetHit={budgetHit}/></div>
+   <div className="pl-stage-left"><PlayChart bars={run.candles} startIndex={run.startIndex} endIndex={run.endIndex} live perSecond={run.speed/60} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles through ${timeET(run.candles.at(-1)!.time)} ET, with your trades`} marks={marksFor(run.player.trades,'you',run.contracts)} levels={levelLines(played)} premarket={early.key===`${run.index}|${run.startIndex}`?early.bars:NO_BARS}/>
+    <OpenPositions run={run} blocked={blocked} onClose={list=>void closePositions(list)}/>
+    <PlanCard plan={played} budgetHit={budgetHit}/></div>
    <section className="pl-card pl-ticket" aria-labelledby="pl-ticket-title"><h2 id="pl-ticket-title">Place a trade</h2>
     <Seg label="Option" value={kind} options={[['call','Call · expects up'],['put','Put · expects down']]} onChange={v=>{setKind(v);setContract('');setShort('')}}/>
     <Seg label="Trade type" value={spread?'spread':'single'} options={[['single','Single option'],['spread','Vertical spread']]} onChange={v=>setSpread(v==='spread')}/>
     <ContractRows name="pl-buy" legend={spread?'Buy this contract':'Contract'} contracts={available} value={chosen?.symbol??''} onPick={setContract} price="ask"/>
     {spread?<ContractRows name="pl-sell" legend="Sell this contract" contracts={available.filter(c=>c.symbol!==chosen?.symbol)} value={shortChosen?.symbol??''} onPick={setShort} price="bid"/>:null}
-    <div className="pl-qty"><label htmlFor="pl-qty">Quantity</label><div><button type="button" aria-label="One fewer" disabled={quantity<=1} onClick={()=>setQuantity(q=>Math.max(1,q-1))}>−</button><input id="pl-qty" type="number" inputMode="numeric" min={1} step={1} value={quantity} onChange={e=>setQuantity(Math.max(1,Math.floor(Number(e.target.value)||1)))}/><button type="button" aria-label="One more" onClick={()=>setQuantity(q=>q+1)}>+</button></div></div>
-    {estimate!==null&&canOrder?<p className="pl-est">About {money(Math.abs(estimate))} at current quotes{spread?' (net)':''}. The server sets the actual fill.{budgetHit?<b className="pl-over"> That’s above your {money(played!.budget!).replace('.00','')} plan limit.</b>:null}</p>:null}
+    <div className="pl-qty"><label htmlFor="pl-qty">Quantity</label><div><button type="button" aria-label="One fewer" disabled={quantity<=1} onClick={()=>setQuantity(q=>Math.max(1,q-1))}>−</button><input id="pl-qty" type="number" inputMode="numeric" min={1} step={1} value={quantity} onChange={e=>setQuantity(Math.max(1,Math.floor(Number(e.target.value)||1)))}/><button type="button" aria-label="One more" onClick={()=>setQuantity(q=>q+1)}>+</button><button type="button" className="pl-max" disabled={most<1} aria-label={`Max: ${most} contract${most===1?'':'s'}`} title="As many as your cash covers at the current price, with a small cushion in case it moves" onClick={()=>setQuantity(most)}>Max <small>{most}</small></button></div></div>
+    {estimate!==null&&canOrder?<p className="pl-est">About {money(Math.abs(estimate))} at current quotes{spread?' (net)':''}. The server sets the actual fill.{quantity>most?<b className="pl-over"> That’s more than your cash covers right now (max {most}).</b>:budgetHit?<b className="pl-over"> That’s above your {money(played!.budget!).replace('.00','')} plan limit.</b>:null}</p>:null}
     <button type="button" className={`pl-btn pl-btn-trade pl-${kind}`} disabled={blocked||!canOrder} onClick={()=>void mutate({action:'order',gameId:run.id,legs:[{contract:chosen!.symbol,side:'buy',quantity},...(spread?[{contract:shortChosen!.symbol,side:'sell',quantity}]:[])]})}>{spread?'Open spread':kind==='call'?'Buy call':'Buy put'}</button>
     <p className="pl-hint">Buys fill at the simulated ask, sells at the simulated bid. Stale or missing quotes can’t be traded.</p>
    </section>
   </div>:null}
 
   {run?<div className="pl-lower">
-   <section className="pl-card pl-book" aria-labelledby="pl-book-title"><h2 id="pl-book-title">Your positions</h2>
-    {positions.length?<ul className="pl-positions">{positions.map(([symbol,qty])=>{const c=run.contracts.find(x=>x.symbol===symbol);return <li key={symbol}><div><b>{qty>0?'Long':'Short'} {Math.abs(qty)} × {describe(symbol,run.contracts)}</b><small>{c?.quote?`Bid ${money(c.quote.bid)} · Ask ${money(c.quote.ask)}`:'No current quote'}</small></div>{running?<button type="button" className="pl-btn pl-btn-soft" disabled={blocked} onClick={()=>void mutate({action:'order',gameId:run.id,legs:[{contract:symbol,side:qty>0?'sell':'buy',quantity:Math.abs(qty)}]})}>Close</button>:null}</li>})}</ul>:<p className="pl-empty">{running?'No open positions. Pick a contract to start.':'No open positions.'}</p>}
+   <section className="pl-card pl-book" aria-labelledby="pl-book-title"><h2 id="pl-book-title">Your trades</h2>
+    {running?<p className="pl-note">Open positions sit under the chart, with their Close buttons.</p>:null}
     <h3>Closed trades</h3><ClosedList fills={run.player.trades} contracts={run.contracts} empty={running?'When you sell, each trade shows up here with the money and percent you made.':'No closed trades.'}/>
     {run.player.trades.length?<details className="pl-fills"><summary>Every fill ({run.player.trades.length})</summary><TradeTable trades={run.player.trades} contracts={run.contracts} label="Your fills this session"/></details>:null}
    </section>

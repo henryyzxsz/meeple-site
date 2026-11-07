@@ -117,7 +117,12 @@ test('preview shows the day up to the chosen start without quotes or a saved gam
   assert.equal(preview.candles.at(-1).time, f.day.frames[30].time);
   assert.ok(preview.candles.every(c => c.quotes === undefined));
   assert.equal(preview.contracts, undefined);
+  assert.deepEqual(preview.premarket, []);
   assert.equal(f.repo.stored, null);
+  const early = f.day.frames[0].time - 60 * 60000;
+  f.day.premarket = [{ time: early, open: 499, high: 499.5, low: 498.5, close: 499.2, volume: 3, quotes: {} }];
+  const withPremarket = await f.command('preview', { index: 'SPY', startIndex: 0 });
+  assert.deepEqual(withPremarket.premarket, [{ time: early, open: 499, high: 499.5, low: 498.5, close: 499.2, volume: 3 }]);
 });
 test('preview only accepts start times that setup offers', async () => {
   const f = fixture();

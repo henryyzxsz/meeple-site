@@ -40,7 +40,9 @@ async function gameCommand({ accountId, action, input, now, repository }) {
     const start = input.startIndex;
     if (!Number.isInteger(start) || start < 0 || start >= day.frames.length || day.frames[start].time + 60 * 60_000 > day.frames.at(-1).time) throw new Error('Invalid start time');
     // Candles up to the chosen start, without option quotes: the same bars a session shows when it begins.
-    return { date: day.date, index: day.symbol, startIndex: start, candles: day.frames.slice(0, start + 1).map(({ quotes, ...bar }) => bar) };
+    // Premarket candles come from the import and are empty for days recorded before it kept them.
+    const premarket = (day.premarket || []).filter(b => b.time <= day.frames[0].time).map(({ time, open, high, low, close, volume }) => ({ time, open, high, low, close, volume }));
+    return { date: day.date, index: day.symbol, startIndex: start, premarket, candles: day.frames.slice(0, start + 1).map(({ quotes, ...bar }) => bar) };
   }
   if (action === 'start') {
     const strategy=activeStrategy;

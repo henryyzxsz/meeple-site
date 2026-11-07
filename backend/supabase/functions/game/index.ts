@@ -664,7 +664,8 @@ var require_game_service = __commonJS({
         const day2 = await repository.day(market.storage_path);
         const start = input.startIndex;
         if (!Number.isInteger(start) || start < 0 || start >= day2.frames.length || day2.frames[start].time + 60 * 6e4 > day2.frames.at(-1).time) throw new Error("Invalid start time");
-        return { date: day2.date, index: day2.symbol, startIndex: start, candles: day2.frames.slice(0, start + 1).map(({ quotes, ...bar }) => bar) };
+        const premarket = (day2.premarket || []).filter((b) => b.time <= day2.frames[0].time).map(({ time: time2, open, high, low, close, volume }) => ({ time: time2, open, high, low, close, volume }));
+        return { date: day2.date, index: day2.symbol, startIndex: start, premarket, candles: day2.frames.slice(0, start + 1).map(({ quotes, ...bar }) => bar) };
       }
       if (action === "start") {
         const strategy2 = activeStrategy;

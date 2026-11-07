@@ -30,16 +30,18 @@ function Choice<T extends string|number|null>({label,value,options,onChange}:{la
 }
 
 /** Step 2 of 3: the day so far, then the player's plan, then a countdown into the live session. */
-export function PlanStep({symbol,dateText,start,duration,speed,preview,note,plan,onPlan,onBack,onStart,busy}:{symbol:string;dateText:string;start:number|null;duration:number;speed:number;preview:Bar[]|null;note:string;plan:Plan;onPlan:(p:Plan)=>void;onBack:()=>void;onStart:()=>void;busy:boolean}){
+export function PlanStep({symbol,dateText,start,duration,speed,preview,premarket,note,plan,onPlan,onBack,onStart,busy}:{symbol:string;dateText:string;start:number|null;duration:number;speed:number;preview:Bar[]|null;premarket:Bar[];note:string;plan:Plan;onPlan:(p:Plan)=>void;onBack:()=>void;onStart:()=>void;busy:boolean}){
  const [count,setCount]=useState<number|null>(null),[typed,setTyped]=useState('');
  const s=useMemo(()=>preview&&preview.length?series(preview):null,[preview]);
  useEffect(()=>{if(count===null)return;if(count===0){setCount(null);onStart();return}const t=window.setTimeout(()=>setCount(c=>c===null?null:c-1),800);return()=>window.clearTimeout(t)},[count]);
  const go=()=>{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)onStart();else setCount(3)};
  const day=preview&&preview.length?(()=>{const last=preview[preview.length-1],i=preview.length-1;return {open:preview[0].open,high:Math.max(...preview.map(b=>b.high)),low:Math.min(...preview.map(b=>b.low)),last:last.close,change:(last.close/preview[0].open-1)*100,vwap:s?.vwap[i]??null,range:s?.range??null}})():null;
+ const pm=premarket.length?{high:Math.max(...premarket.map(b=>b.high)),low:Math.min(...premarket.map(b=>b.low))}:null;
+ const charted=!!preview&&(preview.length>1||!!pm);
  const set=(p:Partial<Plan>)=>onPlan({...plan,...p});
  const add=(price:number,kind?:Kind)=>{if(!Number.isFinite(price)||price<=0||plan.levels.length>=6||plan.levels.some(l=>Math.abs(l.price-price)<.01))return;set({levels:[...plan.levels,{price:Math.round(price*100)/100,kind:kind??(day?(price>=day.last?'Resistance':'Support'):'Watch')}].sort((a,b)=>b.price-a.price)})};
  const parts=planParts(plan),done=parts.filter(Boolean).length;
- const quick:[string,number,Kind][]=day?[['Today’s high',day.high,'Resistance'],['Today’s low',day.low,'Support'],...(day.vwap!=null?[['VWAP',day.vwap,'Watch'] as [string,number,Kind]]:[]),...(day.range?[['Opening-range high',day.range.high,'Watch'] as [string,number,Kind],['Opening-range low',day.range.low,'Watch'] as [string,number,Kind]]:[])]:[];
+ const quick:[string,number,Kind|undefined][]=[...(pm?[['Premarket high',pm.high,undefined],['Premarket low',pm.low,undefined]] as [string,number,undefined][]:[]),...(day?[['Today’s high',day.high,'Resistance'],['Today’s low',day.low,'Support']] as [string,number,Kind][]:[]),...(day?.vwap!=null?[['VWAP',day.vwap,'Watch'] as [string,number,Kind]]:[]),...(day?.range?[['Opening-range high',day.range.high,'Watch'] as [string,number,Kind],['Opening-range low',day.range.low,'Watch'] as [string,number,Kind]]:[])];
  const startText=start?clock(start):'';
  return <section className="pl-plan" aria-labelledby="pl-plan-title">
   <ol className="pl-stepper" aria-label="Steps"><li className="pl-done"><span>1</span>Choose</li><li className="pl-now" aria-current="step"><span>2</span>Plan</li><li><span>3</span>Play</li></ol>
@@ -48,9 +50,11 @@ export function PlanStep({symbol,dateText,start,duration,speed,preview,note,plan
    <div className="pl-plan-left">
     {day?<dl className="pl-daystats" aria-label="The day so far">
      <div><dt>Open</dt><dd>{day.open.toFixed(2)}</dd></div><div><dt>High</dt><dd>{day.high.toFixed(2)}</dd></div><div><dt>Low</dt><dd>{day.low.toFixed(2)}</dd></div><div><dt>At {startText}</dt><dd>{day.last.toFixed(2)}</dd></div><div><dt>Since the open</dt><dd className={day.change>=0?'pl-up':'pl-down'}>{signedPct(day.change)}</dd></div>{day.vwap!=null?<div><dt>VWAP</dt><dd>{day.vwap.toFixed(2)}</dd></div>:null}
+     {pm?<><div className="pl-ds-pre"><dt>Premarket high</dt><dd>{pm.high.toFixed(2)}</dd></div><div className="pl-ds-pre"><dt>Premarket low</dt><dd>{pm.low.toFixed(2)}</dd></div></>:null}
     </dl>:null}
-    {preview&&preview.length>1?<PlayChart bars={preview} startIndex={preview.length-1} endIndex={preview.length-1} live={false} perSecond={1} whole ahead={duration} aheadLabel={`YOUR ${duration} MINUTES START HERE`} lookLabel="EARLIER TODAY" symbol={symbol} dateText={dateText} label={`${symbol} from the open to ${startText} ET, with your marked levels`} marks={[]} levels={levelLines(plan)} onPick={p=>add(p)}/>
-     :<div className="pl-card pl-nopreview"><h2>The day so far</h2><p>{note||(preview?'This session starts at the open, so there are no earlier candles today. Plan from your bias and your rules.':'Loading the day so far…')}</p></div>}
+    {charted?<PlayChart bars={preview!} premarket={premarket} startIndex={preview!.length-1} endIndex={preview!.length-1} live={false} perSecond={1} whole ahead={duration} aheadLabel={`YOUR ${duration} MINUTES START HERE`} lookLabel="EARLIER TODAY" symbol={symbol} dateText={dateText} label={`${symbol} from ${pm?'premarket':'the open'} to ${startText} ET, with your marked levels`} marks={[]} levels={levelLines(plan)} onPick={p=>add(p)}/>
+     :<div className="pl-card pl-nopreview"><h2>The day so far</h2><p>{note||(preview?'This session starts at the open, so there are no earlier candles today, and premarket isn’t recorded for this day. Plan from your bias and your rules.':'Loading the day so far…')}</p></div>}
+    {charted&&!pm?<p className="pl-hint">Premarket candles aren’t recorded for this day.</p>:null}
    </div>
    <div className="pl-card pl-planform">
     <div className="pl-plan-meter"><span>Your plan</span><div aria-hidden="true">{parts.map((p,i)=><i key={i} className={p?'on':''}/>)}</div><b>{done} of 4</b></div>
@@ -58,7 +62,7 @@ export function PlanStep({symbol,dateText,start,duration,speed,preview,note,plan
      <div className="pl-bias" role="radiogroup" aria-label="Which way do you lean?">{(['up','down','wait'] as const).map(b=><button key={b} type="button" role="radio" aria-checked={plan.bias===b} className={`pl-bias-${b}`} onClick={()=>set({bias:plan.bias===b?'':b})}><b aria-hidden="true">{b==='up'?'▲':b==='down'?'▼':'●'}</b>{BIAS[b]}</button>)}</div>
     </section>
     <section><h2><span>2</span>Mark your levels</h2>
-     <p className="pl-note">{preview&&preview.length>1?'Click the chart to mark a price, or add one of these.':'Type a price to mark it.'} Your levels stay on the chart while you play.</p>
+     <p className="pl-note">{charted?'Click the chart to mark a price, or add one of these.':'Type a price to mark it.'} Your levels stay on the chart while you play.</p>
      {quick.length?<div className="pl-quick">{quick.map(([t,v,k])=><button key={t} type="button" disabled={plan.levels.some(l=>Math.abs(l.price-v)<.01)||plan.levels.length>=6} onClick={()=>add(v,k)}>+ {t} <small>{v.toFixed(2)}</small></button>)}</div>:null}
      <form className="pl-addlevel" onSubmit={e=>{e.preventDefault();add(Number(typed));setTyped('')}}><label htmlFor="pl-typed" className="pl-sr">Price to mark</label><input id="pl-typed" type="number" inputMode="decimal" step="0.01" min="0" placeholder="Type a price" value={typed} onChange={e=>setTyped(e.target.value)}/><button type="submit" className="pl-btn pl-btn-soft pl-btn-small" disabled={!typed||plan.levels.length>=6}>Add</button></form>
      {plan.levels.length?<ul className="pl-levels">{plan.levels.map((l,i)=><li key={l.price}><i style={{background:COLOR[l.kind]}} aria-hidden="true"/><b>{l.price.toFixed(2)}</b><select aria-label={`What ${l.price.toFixed(2)} means`} value={l.kind} onChange={e=>set({levels:plan.levels.map((x,k)=>k===i?{...x,kind:e.target.value as Kind}:x)})}>{KINDS.map(k=><option key={k} value={k}>{k}</option>)}</select><small>{day?`${Math.abs(l.price-day.last).toFixed(2)} ${l.price>=day.last?'above':'below'} the price now · `:''}{HELP[l.kind]}</small><button type="button" aria-label={`Remove ${l.price.toFixed(2)}`} onClick={()=>set({levels:plan.levels.filter((_,k)=>k!==i)})}>×</button></li>)}</ul>:null}

@@ -3,7 +3,7 @@ const {buildSync}=require('../ui-build/node_modules/esbuild');
 const {mkdtempSync}=require('node:fs'),{join}=require('node:path'),{tmpdir}=require('node:os');
 const file=join(mkdtempSync(join(tmpdir(),'meeple-ind-')),'indicators.cjs');
 buildSync({entryPoints:[join(__dirname,'../components/indicators.ts')],bundle:true,platform:'node',format:'cjs',outfile:file});
-const {closedTrades,ema,rsi,vwap,series,viewsAt,leanOf}=require(file);
+const {closedTrades,openBook,group,ema,rsi,vwap,series,viewsAt,leanOf}=require(file);
 const OPEN=Date.parse('2026-11-03T14:30:00Z');
 const day=(closes,volume=1000)=>closes.map((c,i)=>({time:OPEN+i*60000,open:i?closes[i-1]:c,high:Math.max(c,i?closes[i-1]:c)+.1,low:Math.min(c,i?closes[i-1]:c)-.1,close:c,volume}));
 
@@ -36,6 +36,20 @@ test('six views read a rising day as leaning up, with the one-index view sitting
  assert.equal(v.find(x=>x.name==='Orbit').lean,'off');
  assert.equal(v.find(x=>x.name==='Shield').lean,'up');
  assert.equal(leanOf(v).lean,'up');
+});
+test('the server stamps the 9:30 candle 9:31, and the opening range still counts from the open',()=>{
+ const s=series(day([100,101,102,103,104,105]).map(b=>({...b,time:b.time+60000})));
+ assert.ok(s.fromOpen);assert.equal(s.range.high,104.1);
+});
+test('five-minute candles group on the clock and remember their last minute',()=>{
+ const bars=day([1,2,3,4,5,6,7]).map(b=>({...b,time:b.time+60000}));
+ const g=group(bars,5);
+ assert.equal(g.length,2);assert.deepEqual(g.map(x=>x.last),[4,6]);
+ assert.equal(g[0].bar.open,1);assert.equal(g[0].bar.close,5);assert.equal(g[0].bar.high,5.1);assert.equal(g[0].bar.volume,5000);assert.equal(g[1].bar.time,bars[6].time);
+});
+test('the open book keeps the average price of what is still held',()=>{
+ const b=openBook([{contract:'A',side:'buy',quantity:2,price:1,time:1},{contract:'A',side:'buy',quantity:2,price:2,time:2},{contract:'A',side:'sell',quantity:1,price:3,time:3},{contract:'S',side:'sell',quantity:1,price:1.2,time:4}]);
+ assert.deepEqual(b.A,{qty:3,avg:1.5});assert.deepEqual(b.S,{qty:-1,avg:1.2});
 });
 test('without the 9:30 open on the chart, the opening range sits out',()=>{
  const bars=day([100,101,102,103,104,105]).map(b=>({...b,time:b.time+60*60000}));

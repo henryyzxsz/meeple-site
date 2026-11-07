@@ -1,5 +1,5 @@
 'use strict';
-const { buildMarketDay } = require('./historical-pricing');
+const { buildMarketDay, normalizeBars } = require('./historical-pricing');
 
 function easternTimestamp(date, clock) {
   const guess = Date.parse(`${date}T${clock}:00Z`);
@@ -58,6 +58,15 @@ async function importLatestDay({ symbol, now = new Date(), request }) {
     symbol: c.symbol, type: c.type, strike: Number(c.strike_price), expiry: c.expiration_date, multiplier: 100,
   }));
   day.source = { provider: 'Alpaca', underlyingFeed: 'iex', options: 'historical bars' };
+  // Premarket candles (4:00 ET to the open) are planning context only: no option
+  // quotes, never game frames. IEX premarket is thin, so a failure leaves it empty.
+  const early = easternTimestamp(session.date, '04:00');
+  try {
+    const pre = await request('data', `/v2/stocks/${symbol}/bars?` + new URLSearchParams({
+      timeframe: '1Min', start: early, end: from, feed: 'iex', adjustment: 'raw', limit: '1000',
+    }));
+    day.premarket = pre.next_page_token ? [] : normalizeBars((pre.bars || []).filter(b => Date.parse(b.t) >= Date.parse(early) && Date.parse(b.t) < Date.parse(from)));
+  } catch { day.premarket = []; }
   return day;
 }
 module.exports = { easternTimestamp, importLatestDay };

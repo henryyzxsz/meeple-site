@@ -23,11 +23,30 @@ export function rsi(values:number[],n=14):(number|null)[]{
 }
 
 export interface Series {vwap:(number|null)[];ema9:number[];ema21:number[];rsi:(number|null)[];range:{high:number;low:number;readyAt:number}|null;fromOpen:boolean}
-/** All indicators for one day of 1-minute bars. The opening range is the first five minutes, only when the bars start at the 9:30 ET open. */
+/** All indicators for one day of 1-minute bars. The opening range is the first five minutes, only when the bars start at the 9:30 ET open.
+ * The server stamps each candle with the end of its minute, so the 9:30 candle reads 9:31. */
 export function series(bars:Bar[]):Series{
- const closes=bars.map(b=>b.close),fromOpen=!!bars.length&&etMinute(bars[0].time)===570;
+ const closes=bars.map(b=>b.close),fromOpen=!!bars.length&&[570,571].includes(etMinute(bars[0].time));
  const first=fromOpen?bars.filter(b=>b.time<bars[0].time+5*60000):[];
  return {vwap:vwap(bars),ema9:ema(closes,9),ema21:ema(closes,21),rsi:rsi(closes),fromOpen,range:first.length?{high:Math.max(...first.map(b=>b.high)),low:Math.min(...first.map(b=>b.low)),readyAt:bars[0].time+4*60000}:null};
+}
+
+/** Merges 1-minute bars into n-minute candles on clock boundaries (9:30, 9:35, …). last is the index of the final 1-minute bar inside. */
+export function group(bars:Bar[],n:number):{bar:Bar;last:number}[]{
+ const out:{bar:Bar;last:number}[]=[];let key=NaN;
+ bars.forEach((b,i)=>{const k=Math.floor((b.time-60000)/(n*60000)),cur=out[out.length-1];
+  if(cur&&k===key){cur.bar={time:b.time,open:cur.bar.open,high:Math.max(cur.bar.high,b.high),low:Math.min(cur.bar.low,b.low),close:b.close,volume:(cur.bar.volume??0)+(b.volume??0)};cur.last=i}
+  else{out.push({bar:{...b},last:i});key=k}});
+ return out;
+}
+
+/** What is still open per contract, with the average price it was opened at. */
+export function openBook(fills:Fill[]):Record<string,{qty:number;avg:number}>{
+ const book:Record<string,{qty:number;avg:number}>={};
+ for(const f of fills){const b=book[f.contract]??={qty:0,avg:0},dir=f.side==='buy'?1:-1;let left=f.quantity;
+  if(b.qty*dir<0){const q=Math.min(left,Math.abs(b.qty));b.qty+=dir*q;left-=q}
+  if(left>0){b.avg=b.qty===0?f.price:(b.avg*Math.abs(b.qty)+f.price*left)/(Math.abs(b.qty)+left);b.qty+=dir*left}}
+ return book;
 }
 
 export interface Closed {contract:string;long:boolean;quantity:number;entry:number;exit:number;opened:number;closed:number;pnl:number;pct:number;automatic:boolean}
