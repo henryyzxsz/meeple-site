@@ -96,9 +96,12 @@ The initial importer offers up to five calls and five puts nearest the opening p
 
 `supabase/tests/account_rules.sql` and `game_api.sql` must run against a disposable/local Supabase database with all six migrations installed. They create synthetic catalog/account/game fixtures inside `BEGIN`/`ROLLBACK`, including privacy, idempotency and first-save checks. Do not remove their rollback or turn their fixtures into production seed data. They do not need downloaded market files.
 
+## Automatic daily imports
+
+Daily SPY/QQQ/IWM imports and an evening retry are enabled through Supabase Cron. Existing project authentication is stored in Vault; requests and HTTP outcomes are logged privately. See [daily-imports.md](docs/daily-imports.md) for schedules, setup, status checks and pause instructions. The deployment migration is `202611070007_daily_market_import.sql`.
+
 ## Work still outstanding
 
-- Automatic daily import scheduling; importing currently requires an administrator invocation.
 - Public email-code delivery; owner Google sign-in was tested, but email OTP delivery is not configured/verified for public visitors.
 - Expanded unlocked daily Meeple statistics beyond current own-account results and unlock flags.
 - Player stop-loss/take-profit server orders; these are not exposed by the authenticated API.
