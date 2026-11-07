@@ -4,7 +4,8 @@ export interface Bar {time:number;open:number;high:number;low:number;close:numbe
 export interface Fill {contract:string;side:'buy'|'sell';quantity:number;price:number;time:number;automatic?:boolean}
 
 export const clock=(t:number)=>new Date(t).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
-const etMinute=(t:number)=>{const [h,m]=new Date(t).toLocaleTimeString('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hour12:false}).split(':').map(Number);return h*60+m};
+/** Minutes since midnight in New York. */
+export const etMinute=(t:number)=>{const [h,m]=new Date(t).toLocaleTimeString('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hour12:false}).split(':').map(Number);return h*60+m};
 
 /** Exponential moving average, seeded with the first value. */
 export function ema(values:number[],n:number):number[]{const k=2/(n+1),out:number[]=[];values.forEach((v,i)=>out.push(i?out[i-1]+(v-out[i-1])*k:v));return out}

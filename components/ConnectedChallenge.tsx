@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Session as AuthSession} from '../ui-build/node_modules/@supabase/supabase-js';
 import MeepleDemo from './MeepleChallenge';
 import PlayChart,{type Mark} from './PlayChart';
-import {closedTrades,openBook,series,viewsAt,leanOf,type Bar,type Closed,type View} from './indicators';
+import {closedTrades,openBook,etMinute,series,viewsAt,leanOf,type Bar,type Closed,type View} from './indicators';
 import {PlanStep,PlanCard,PlanReview,levelLines,EMPTY_PLAN,type Plan} from './PlanSession';
 import {supabase,gameRequest,command,timeET,type Run,type Setup,type Review,type Summary,type Fill,type Contract} from './meeple-client';
 const money=(v:number)=>v.toLocaleString('en-US',{style:'currency',currency:'USD'});
@@ -23,6 +23,7 @@ function describe(symbol:string,contracts:Contract[]){
 }
 const quoteNote=(c:Contract)=>!c.quote?'No quote':c.quote.tradable===false?'Stale':'';
 const NO_BARS:Bar[]=[];
+const PREMARKET_UNTIL=600; // Starts up to 10:00 ET show premarket.
 const parts=(symbol:string)=>{const m=symbol.match(/^([A-Z]+)(\d{6})([CP])(\d{8})$/);return m?{root:m[1],expiry:m[2],kind:m[3],strike:+m[4]/1000}:null};
 type Leg={contract:string;side:'buy'|'sell';quantity:number};
 
@@ -204,6 +205,8 @@ function AccountGame({session}:{session:AuthSession}){
   if(planFor.current!==key){setPlan(EMPTY_PLAN);planFor.current=key}
   setPhase('plan');setPreview(null);setPreviewNote('');setError('');window.scrollTo({top:0,behavior:'smooth'});
   try{const r=await gameRequest<{date:string;candles:Bar[];premarket?:Bar[]}>({action:'preview',index,startIndex:selectedTime.index});if(!mounted.current||planFor.current!==key)return;setPreview(r.candles??[]);
+   // Premarket only helps when little of the day has happened yet. Later starts plan from the open, which keeps the chart clean.
+   if(etMinute(selectedTime.time)>PREMARKET_UNTIL){setEarly({key,bars:NO_BARS,source:'late'});return}
    if(r.premarket?.length){setEarly({key,bars:r.premarket,source:''});return}
    // Days recorded before the server kept premarket: borrow the same morning from Yahoo Finance, for the chart only.
    const open=r.candles?.[0]?.time,y=open?await fetch(`/api/premarket?symbol=${index}&date=${r.date}`).then(x=>x.ok?x.json():null).catch(()=>null) as {bars:Bar[]}|null:null;

@@ -25,7 +25,7 @@ type Lines={vwap:(number|null)[];ema9:(number|null)[];ema21:(number|null)[];rsi:
 export default function PlayChart({bars:raw,premarket=NONE,startIndex:rawStart,endIndex:rawEnd,live,perSecond,marks,focus,symbol,dateText,label,children,whole,ahead:aheadMinutes=0,aheadLabel,lookLabel='LOOK BACK',levels=[],onPick}:{bars:Bar[];premarket?:Bar[];startIndex:number;endIndex:number;live:boolean;perSecond:number;marks:Mark[];focus?:{from:number;to:number}|null;symbol:string;dateText:string;label:string;children?:ReactNode;whole?:boolean;ahead?:number;aheadLabel?:string;lookLabel?:string;levels?:Level[];onPick?:(price:number)=>void}){
  const [inds,setInds]=useState<Set<Ind>>(saved),[look,setLook]=useState(30),[hover,setHover]=useState<number|null>(null),[hoverY,setHoverY]=useState<number|null>(null),[progress,setProgress]=useState(1),[W,setW]=useState(940);
  // The whole-day view can switch to 5-minute candles so a long morning stays readable.
- const [size,setSize]=useState<1|5>(()=>whole&&raw.length+premarket.length>150?5:1),m=whole?size:1;
+ const [size,setSize]=useState<1|5>(()=>whole&&premarket.length>0&&raw.length+premarket.length>150?5:1),m=whole?size:1;
  const wrap=useRef<HTMLDivElement>(null),uid=useId().replace(/[^a-zA-Z0-9]/g,'');
  // Indicators always come from the 1-minute session candles, then sit on the last minute of each drawn candle.
  const v=useMemo(()=>{
