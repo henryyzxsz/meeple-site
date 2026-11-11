@@ -59,6 +59,11 @@
   ],
   "redirects": [
     {
+      "source": "/home",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/play",
       "destination": "/challenge",
       "permanent": false
@@ -75,37 +80,37 @@
     },
     {
       "source": "/learn",
-      "destination": "/home",
+      "destination": "/",
       "permanent": false
     },
     {
       "source": "/ledger",
-      "destination": "/home#scoreboard",
+      "destination": "/#scoreboard",
       "permanent": false
     },
     {
       "source": "/how-to",
-      "destination": "/home",
+      "destination": "/",
       "permanent": false
     },
     {
       "source": "/how-to-play",
-      "destination": "/home",
+      "destination": "/",
       "permanent": false
     },
     {
       "source": "/news",
-      "destination": "/home#news",
+      "destination": "/#news",
       "permanent": false
     },
     {
       "source": "/about",
-      "destination": "/home#about",
+      "destination": "/#about",
       "permanent": false
     },
     {
       "source": "/disclosures",
-      "destination": "/home#disclosures",
+      "destination": "/#disclosures",
       "permanent": false
     },
     {
@@ -115,7 +120,7 @@
     },
     {
       "source": "/lab",
-      "destination": "/home",
+      "destination": "/",
       "permanent": false
     },
     {
@@ -125,7 +130,7 @@
     },
     {
       "source": "/dashboard",
-      "destination": "/home#scoreboard",
+      "destination": "/#scoreboard",
       "permanent": false
     },
     {

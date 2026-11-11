@@ -6,7 +6,7 @@ const path = require("node:path");
 const root = path.join(__dirname, ".."), dist = path.join(root, "dist");
 const read = f => fs.readFileSync(path.join(dist, f), "utf8");
 const vercel = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
-const PUBLIC_PAGES = { "/": "index.html", "/home": "home.html", "/challenge": "challenge.html", "/bot": "bot.html", "/contact": "contact.html", "/privacy": "privacy.html", "/terms": "terms.html" };
+const PUBLIC_PAGES = { "/": "index.html", "/challenge": "challenge.html", "/bot": "bot.html", "/contact": "contact.html", "/privacy": "privacy.html", "/terms": "terms.html" };
 const allFiles = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? allFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 const exists = url => {
   const clean = url.split(/[?#]/)[0];
@@ -91,17 +91,27 @@ test("analytics only start after a yes", () => {
   assert.match(js, /if \(choice === "accepted"\) startAnalytics\(\)/);
 });
 
-test("the welcome page leads to Home, and its Product tabs cover every part of the site", () => {
+test("the site opens on Home: one intro page, with a menu that covers every part of the site", () => {
   const t = read("index.html");
-  assert.ok(t.includes('href="/home"'), "a way into Home");
-  for (const tab of ["meeple", "dashboard", "news", "about", "contact"]) {
-    assert.ok(t.includes(`id="w-tab-${tab}"`) && t.includes(`id="w-panel-${tab}"`), tab + " tab");
-    assert.ok(t.includes(`data-tab="${tab}"`), tab + " in the Product menu");
+  assert.match(t, /<h1>This is <span class="m-grad">Meeple\.<\/span><\/h1>/);
+  for (const page of ["home", "play", "scoreboard", "news", "about", "contact"]) assert.ok(t.includes(`<button data-page="${page}">`), page + " in the menu");
+  assert.ok(!/outthink/i.test(t), "the old slogan is gone");
+  // The separate welcome page and its files are gone, and the old /home address leads to the one page.
+  for (const gone of ["home.html", "shared/welcome.css", "shared/welcome.js", "shared/old-links.js"]) assert.ok(!fs.existsSync(path.join(dist, gone)), gone);
+  assert.ok(vercel.redirects.some(r => r.source === "/home" && r.destination === "/"), "/home leads to /");
+  for (const f of allFiles(dist).filter(f => /\.(html|js|css|xml)$/.test(f))) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /["'`(]\/home\b|\/shared\/welcome\./, path.relative(dist, f) + " still points at the old pages");
+  assert.ok(!vercel.redirects.some(r => /^\/home\b/.test(r.destination)), "no redirect lands on /home");
+});
+
+test("Home has no jargon flip cards, and each section appears once", () => {
+  const t = read("index.html");
+  assert.doesNotMatch(t + read("shared/intro.css") + read("shared/intro.js"), /m-jargon|m-term\b|Jargon, translated/);
+  for (const id of ["top", "campaign", "basics", "game", "reveal", "mind", "playbooks", "discipline", "more"]) {
+    assert.strictEqual(t.split(`id="${id}"`).length - 1, 1, id + " section");
+    assert.ok(t.includes(`data-go="${id}"`), id + " in the page rail");
   }
-  assert.ok(!/outthink/i.test(t + read("home.html")), "the old slogan is gone");
-  // Links saved before Home moved, such as /#news, are sent on to /home#news.
-  assert.ok(t.includes('src="/shared/old-links.js"'));
-  assert.match(read("shared/old-links.js"), /location\.replace\("\/home" \+ location\.hash\)/);
+  // The honest line about risk stays with the basics.
+  assert.match(t, /Real options can lose all their value quickly/);
 });
 
 test("the contact form saves its messages through the existing request endpoint", () => {
@@ -112,7 +122,7 @@ test("the contact form saves its messages through the existing request endpoint"
 });
 
 test("the home page shows straight away, with no flash of the old boardroom", () => {
-  const t = read("home.html");
+  const t = read("index.html");
   assert.match(t, /<section class="intro hidden">/);
   assert.match(t, /<div id="boardroom" class="hidden">/);
   assert.match(t, /<section id="home" class="hidden sec"><script>[^<]*classList\.remove\("hidden"\)<\/script>/);

@@ -144,9 +144,7 @@
     window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 90, behavior: reduce() ? "auto" : "smooth" });
   }
   home.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-go]"); if (b) { e.preventDefault(); go(b.getAttribute("data-go")); return; }
-    // Jargon cards flip to show the plain-English meaning, and flip back on a second tap.
-    var term = e.target.closest(".m-term"); if (term) { var open = term.classList.toggle("flip"); term.setAttribute("aria-expanded", String(open)); }
+    var b = e.target.closest("[data-go]"); if (b) { e.preventDefault(); go(b.getAttribute("data-go")); }
   });
   var ticking = false;
   function onScroll() {
@@ -174,16 +172,11 @@
   if (section && "MutationObserver" in window) new MutationObserver(later).observe(section, { attributes: true, attributeFilter: ["class"] });
   onScroll();
 
-  /* ---------- Reveals, the story steps, and the counting numbers. ---------- */
+  /* ---------- Reveals and the story steps. ---------- */
   var frameEl = home.querySelector(".m-frame"), steps = [].slice.call(home.querySelectorAll(".m-step"));
-  function count(n) {
-    var to = +n.getAttribute("data-to"), t = performance.now(), fmt = function (v) { return Math.round(v).toLocaleString("en-US"); };
-    if (reduce() || !to) { n.textContent = fmt(to); return; }
-    (function tick(now) { var k = Math.min(1, (now - t) / 1400), e = 1 - Math.pow(1 - k, 3); n.textContent = fmt(to * e); if (k < 1) requestAnimationFrame(tick); })(t);
-  }
   if (!("IntersectionObserver" in window)) { home.querySelectorAll(".rv").forEach(function (n) { n.classList.add("in"); }); steps.forEach(function (s) { s.classList.add("on"); }); return; }
   var seen = new IntersectionObserver(function (es) {
-    es.forEach(function (e) { if (!e.isIntersecting) return; e.target.classList.add("in"); e.target.querySelectorAll(".m-count").forEach(count); seen.unobserve(e.target); });
+    es.forEach(function (e) { if (!e.isIntersecting) return; e.target.classList.add("in"); seen.unobserve(e.target); });
   }, { threshold: 0.18, rootMargin: "0px 0px -6% 0px" });
   home.querySelectorAll(".rv").forEach(function (n) { seen.observe(n); });
   // Wide screens: the screen stays in view and follows whichever step is in the middle.

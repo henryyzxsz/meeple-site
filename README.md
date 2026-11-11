@@ -35,23 +35,21 @@ The preview serves `dist/` the way Vercel does, with the redirects and security 
 
 | Address | What it is | Where it lives |
 |---|---|---|
-| `/` | The welcome page: a short, cinematic introduction to Meeple, with a Product menu and tabs (Meeple, Dashboard, News, About us, Contact) that lead into Home | `dist/index.html` |
-| `/home` | Home: the campaign, options basics and the game walkthrough, then Dashboard, News and About as sections of the same page | `dist/home.html` |
+| `/` | Home, the one intro page: "This is Meeple.", the campaign, options basics and the game walkthrough, then Dashboard, News and About as sections of the same page | `dist/index.html` |
 | `/challenge` | The game: trade an hour, then the reveal | `dist/challenge.html`, built from `components/` and `app/` |
 | `/bot` | The paper bot, live | `dist/bot.html` |
 | `/contact` | The contact form | `dist/contact.html` |
 | `/privacy`, `/terms` | The fine print | `dist/privacy.html`, `dist/terms.html` |
 | anything else | The 404 page | `dist/404.html` |
 
-The welcome page's header has only the Product menu and an Enter Meeple button. Every other page's menu is Home, Play, Dashboard, News, About, Contact, and its logo goes back to the welcome page. Disclosures, Privacy, Terms and Versions are in the footers. Old addresses (`/play`, `/about`, `/disclosures`, `/how-to-play`, `/lab`, `/meet`, `/intro`, `/dashboard`) redirect in `vercel.json`, and links saved before Home moved (such as `/#news`) are sent on to `/home#news` by `shared/old-links.js`.
+Every page's menu is Home, Play, Dashboard, News, About, Contact, and its logo goes to Home. Disclosures, Privacy, Terms and Versions are in the footers. There used to be a separate welcome page at `/` with Home at `/home`; they were merged into one page on Nov 11, 2026, so the site opens straight on Home. Old addresses (`/home`, `/play`, `/about`, `/disclosures`, `/how-to-play`, `/lab`, `/meet`, `/intro`, `/dashboard`) redirect in `vercel.json`, and a saved link such as `/home#news` keeps its section and lands on `/#news`.
 
 ### Frontend: `dist/`
 
 Vercel serves `dist/` as it is checked in; there is no site-wide build.
 
-- `index.html` with `shared/welcome.css` and `shared/welcome.js`: the welcome page: the hero, the scroll story, the six views around Meeple, the two ways in, and the Product tabs. It needs no data and loads no other script besides the cookie choice.
-- `home.html` with `assets/index-brain-*.js` and `assets/index-graphite-*.css`: the main site. Its sections switch by the address hash (`#scoreboard`, `#news`, `#about`), so links within Home scroll with JavaScript instead of using `#` links. The old home elements the main script writes to (`playsample`, `herotalk`, `hometoday`, `homeagents`, `homerecord`) stay in a hidden block; removing them would crash the script.
-- `shared/intro.css`, `shared/intro.js`: Home's top section: the campaign, options basics, the flip cards, the game walkthrough and the scroll effects. The hero chart is a drawn illustration, not market data, and says so. The example trade card is a real replay from Nov 2, 2026.
+- `index.html` with `assets/index-brain-*.js` and `assets/index-graphite-*.css`: Home and the main site. Its sections switch by the address hash (`#scoreboard`, `#news`, `#about`), so links within Home scroll with JavaScript instead of using `#` links. The old home elements the main script writes to (`playsample`, `herotalk`, `hometoday`, `homeagents`, `homerecord`) stay in a hidden block; removing them would crash the script.
+- `shared/intro.css`, `shared/intro.js`: Home's top section, each part once: the hero, the campaign, options basics in three steps, the game walkthrough, the reveal, the six views, the playbooks, the rules and the scroll effects. There are no jargon flip cards and no recap of numbers; terms are explained where they appear. The hero chart is a drawn illustration, not market data, and says so. The example trade card is a real replay from Nov 2, 2026.
 - `shared/cinema.css`, `shared/cinema.js`: one look for every page, loaded last: calm daylight colors with soft glows, big headings, rounded white panels, dark pill buttons, a blurred sticky header, scroll reveals, a pointer glow on cards, and the Contact page layout.
 - `shared/contact.js`: sends the Contact form to `/api/request`.
 - `shared/site-extras.css`, `shared/site-extras.js`: the cookie banner, analytics that load only after Accept, form messages, and phone text sizes.

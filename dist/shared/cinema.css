@@ -1,4 +1,4 @@
-/* Meeple's shared look, loaded last on every page so the whole site matches the welcome page:
+/* Meeple's shared look, loaded last on every page so the whole site shares one look:
    calm daylight colors with soft glows, big tight headings, rounded white panels, dark pill buttons, a blurred sticky header, and motion on every control.
    Only the site's own open-source fonts are used: Space Grotesk and IBM Plex Mono. */
 :root{--c-bg:#f7f8fc;--c-ink:#1b2030;--c-sub:#535b6c;--c-line:#1b203017;--c-blue:#2f62d6;--c-amber:#985708;--c-lav:#6a55d8;--c-panel:linear-gradient(170deg,#ffffff,#fbfcfe);--c-ease:cubic-bezier(.2,.7,.2,1);--c-spring:cubic-bezier(.34,1.4,.64,1)}
