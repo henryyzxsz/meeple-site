@@ -71,3 +71,18 @@ New runs use `meeple-game-active-v2`. It checks completed five-minute breakouts,
 Use the returned Brain text for the existing character/meeting design. The backend does not generate a multi-character debate or claim that an invented conversation occurred in Alpaca. Actual Meeple fills remain hidden until the end comparison.
 
 Guests get the fixed demo only. Full authenticated sessions must not fall back to guest/local account calculations when the server fails. Candle animation is a visual reconstruction from revealed OHLC, not a source of execution prices. Preserve the existing cinematic, navigation and theme while updating supported controls.
+
+
+## November 13 additions
+
+- `start` accepts `pricingMode: "historical" | "estimated-practice-v1"` (default historical).
+- Runs include `pricingMode`, `competitiveEligible`, and `automaticExits`. Estimated practice never saves or unlocks.
+- Contract quotes may include `estimated: true`; label these beside their prices.
+- `order` may include `automaticExit: {stopLossPercent: number|null, takeProfitPercent: number|null}`. Only new long or spread positions support attached exits. Linked manual changes cancel them.
+- `cancel-exit` requires gameId, requestId and exitId, and returns the updated Run. It does not count as trading activity.
+- Automatic fills carry `exitReason: "stop-loss" | "take-profit"`; do not label these as session-end exits.
+- Finished comparisons include entryReason/entryTime and exitReason on v3 trade reviews.
+- `supabase.rpc('meeple_my_history', {p_before: null | ISO timestamp})` returns up to 30 own saved result rows, including trade arrays only within 90 days. Use the last completed_at to paginate.
+- `gameRequest({action:'admin-status'})` returns `{isOwner:false}` to other accounts. An owner receives market dates, import outcomes, schedule flags, approximate database size and version details. No credentials are returned.
+- Owner-only `approve-strategy` accepts version and digest copied from status. Approval selects the version for new starts; existing games remain pinned.
+- All new UI uses existing styles. See components/AccountControls.tsx for account history and private administration.

@@ -1,4 +1,5 @@
 'use strict';
+const { importNews } = require('./news-context');
 const { buildMarketDay, normalizeBars } = require('./historical-pricing');
 
 function easternTimestamp(date, clock) {
@@ -54,7 +55,7 @@ async function importLatestDay({ symbol, now = new Date(), request }) {
   // Require the last regular-session minute so a partial source response
   // cannot silently shorten the day or settle positions prematurely.
   if (day.frames.at(-1).time !== Date.parse(until)) throw new Error('The recorded day is missing its closing minute');
-  day.contracts = contracts.filter(c => optionBars[c.symbol]).map(c => ({
+  day.contracts = contracts.map(c => ({
     symbol: c.symbol, type: c.type, strike: Number(c.strike_price), expiry: c.expiration_date, multiplier: 100,
   }));
   day.source = { provider: 'Alpaca', underlyingFeed: 'iex', options: 'historical bars' };
@@ -67,6 +68,7 @@ async function importLatestDay({ symbol, now = new Date(), request }) {
     }));
     day.premarket = pre.next_page_token ? [] : normalizeBars((pre.bars || []).filter(b => Date.parse(b.t) >= Date.parse(early) && Date.parse(b.t) < Date.parse(from)));
   } catch { day.premarket = []; }
+  Object.assign(day, await importNews(request, symbol, early, until));
   return day;
 }
 module.exports = { easternTimestamp, importLatestDay };

@@ -3,13 +3,14 @@ export const SUPABASE_URL='https://eiakzdguykdioacednlz.supabase.co';
 // Public browser identifier only. Account RLS and server token checks enforce access.
 export const PUBLIC_KEY='sb_publishable_PVohzqW-EsUDI-kZv9DcPQ_J1_vE5Id';
 export const supabase=createClient(SUPABASE_URL,PUBLIC_KEY,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
-export interface Fill {contract:string;side:'buy'|'sell';quantity:number;price:number;time:number;automatic?:boolean}
-export interface Quote {bid:number;ask:number;time:number;tradable?:boolean;observedAt?:number}
+export interface Fill {contract:string;side:'buy'|'sell';quantity:number;price:number;time:number;automatic?:boolean;exitReason?:'stop-loss'|'take-profit'}
+export interface Quote {bid:number;ask:number;time:number;tradable?:boolean;observedAt?:number;estimated?:boolean}
 export interface Contract {symbol:string;type:'call'|'put';strike:number;expiry:string;quote:Quote|null}
 export interface Bar {time:number;open:number;high:number;low:number;close:number;volume?:number}
-export interface Run {id:string;status:string;date:string;index:string;strategyVersion:string;speed:number;durationMinutes:number;startIndex:number;endIndex:number;endTime:number;pricing:{label?:string};candles:Bar[];contracts:Contract[];player:{cash:number;equity:number;positions:Record<string,number>;trades:Fill[]};brain:{thoughts:{time:number;text:string}[]};result:{playerReturn:number}|null;comparisonAvailable:boolean;redirect?:string;savedResult?:{saved:boolean}}
+export interface AutomaticExit {id:string;stopLossPercent:number|null;takeProfitPercent:number|null;legs:{contract:string;side:string;quantity:number}[]}
+export interface Run {automaticExits?:AutomaticExit[];competitiveEligible?:boolean;pricingMode?:string;id:string;status:string;date:string;index:string;strategyVersion:string;speed:number;durationMinutes:number;startIndex:number;endIndex:number;endTime:number;pricing:{label?:string};candles:Bar[];contracts:Contract[];player:{cash:number;equity:number;positions:Record<string,number>;trades:Fill[]};brain:{thoughts:{time:number;text:string}[]};result:{playerReturn:number}|null;comparisonAvailable:boolean;redirect?:string;savedResult?:{saved:boolean}}
 export interface Setup {date:string;index:string;speeds:number[];durations:number[];startTimes:{index:number;time:number}[]}
-export interface Review {result:{playerReturn:number;meepleReturn:number;beatMeeple?:boolean;saved?:boolean};playerTrades:Fill[];meepleTrades:Fill[];meepleReview:{contract:string;profit:number;reason:string}[]}
+export interface Review {result:{playerReturn:number;meepleReturn:number;beatMeeple?:boolean;saved?:boolean};playerTrades:Fill[];meepleTrades:Fill[];meepleReview:{contract:string;profit:number;reason:string;entryReason?:string;entryTime?:number}[]}
 export interface Summary {day:string;today:{index_symbol:string;player_return:number;meeple_return:number}[];unlockedIndexes:string[];lifetime:{games:number;wins:number;losses:number;ties:number;meanReturn:number}}
 export async function gameRequest<T>(input:Record<string,unknown>):Promise<T>{
  let {data:{session},error}=await supabase.auth.getSession();

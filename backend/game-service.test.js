@@ -134,3 +134,24 @@ test('preview only accepts start times that setup offers', async () => {
   await assert.rejects(() => f.command('preview', { index: 'SPY', startIndex: 0 }, START, 'not-an-account'), /Sign in/);
 });
 test('games already pinned to v1 can still advance after activating v2',async()=>{const f=fixture();await f.command('start',start);f.repo.stored.state.strategyVersion='meeple-replay-active-v1';f.repo.stored.state.brain=null;const result=await f.command('state',{gameId:GAME},START+1000);assert.equal(result.strategyVersion,'meeple-replay-active-v1');assert.equal(result.status,'active')});
+
+test('approved strategy is pinned at start; later activation cannot change a running game',async()=>{
+ const f=fixture();f.repo.activeStrategy=async()=> 'meeple-game-responsive-v3';
+ const a=await f.command('start',start);assert.equal(a.strategyVersion,'meeple-game-responsive-v3');
+ f.repo.activeStrategy=async()=> 'meeple-game-active-v2';
+ assert.equal((await f.command('state',{gameId:GAME},START+1000)).strategyVersion,'meeple-game-responsive-v3');
+});
+test('estimated rounds cannot claim competitive eligibility and never mutate the stored market day',async()=>{
+ const f=fixture();f.day.contracts[0].expiry=f.day.date;delete f.day.frames[0].quotes[CONTRACT];
+ const a=await f.command('start',{...start,pricingMode:'estimated-practice-v1',competitiveEligible:true});
+ assert.equal(a.competitiveEligible,false);assert.equal(a.contracts[0].quote.estimated,true);
+ assert.equal(f.day.frames[0].quotes[CONTRACT],undefined);
+});
+test('auto exits evaluate every traversed minute when polls skip several candles',async()=>{
+ const f=fixture();await f.command('start',start);
+ await f.command('order',{gameId:GAME,requestId:REQUEST,legs:[{contract:CONTRACT,side:'buy',quantity:1}],automaticExit:{stopLossPercent:10}},START+1000);
+ f.day.frames[2].quotes[CONTRACT].bid=.5;
+ const r=await f.command('state',{gameId:GAME},START+5000);
+ assert.equal(r.player.trades.at(-1).time,f.day.frames[2].time);assert.equal(r.player.trades.at(-1).exitReason,'stop-loss');
+ assert.equal(r.automaticExits.length,0);
+});

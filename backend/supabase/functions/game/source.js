@@ -44,6 +44,7 @@ Deno.serve(async request => {
     return result;
   }
   const repository = {
+    activeStrategy: () => rpc('meeple_active_strategy', {}),
     market: index => rpc('meeple_load_market', { p_index: index }),
     async day(path) {
       if (!/^(SPY|QQQ|IWM)\/\d{4}-\d{2}-\d{2}\/[a-f0-9]{64}\.json$/.test(path)) throw new Error('Invalid market path');
@@ -75,8 +76,15 @@ Deno.serve(async request => {
     const input = raw ? JSON.parse(raw) : Object.fromEntries(url.searchParams);
     if (!input || typeof input !== 'object' || Array.isArray(input)) return reply({ error: 'Invalid request' }, 400);
     const action = input.action;
-    if (!['setup','preview','start','state','order','finish','comparison','abandon'].includes(action)) return reply({ error: 'Unknown action' }, 400);
-    if (['start','order','finish','abandon'].includes(action) && request.method !== 'POST') return reply({ error: 'Use POST' }, 405);
+    if (!['setup','preview','start','state','order','cancel-exit','finish','comparison','abandon','admin-status','approve-strategy'].includes(action)) return reply({ error: 'Unknown action' }, 400);
+    if (['start','order','cancel-exit','finish','abandon'].includes(action) && request.method !== 'POST') return reply({ error: 'Use POST' }, 405);
+    if(action==='admin-status') return reply(await rpc('meeple_admin_status',{p_account:user.id}));
+    if(action==='approve-strategy') {
+      if(request.method!=='POST')return reply({error:'Use POST'},405);
+      const { VERSION }=require('../../../strategy-responsive');
+      if(input.version!==VERSION)throw new Error('Unsupported strategy version');
+      return reply(await rpc('meeple_approve_strategy',{p_account:user.id,p_version:input.version,p_digest:input.digest}));
+    }
     const result = await gameCommand({ accountId: user.id, action, input, now: Date.now(), repository });
     return reply(result);
   } catch (error) {
@@ -84,7 +92,7 @@ Deno.serve(async request => {
     if (message.includes('retry the request')) return reply({ error: message }, 409);
     // Do not return network errors, SQL details, stacks, or private tokens.
     const safe = ['Invalid','requires','Unknown','Unsupported','No recent','Not enough','Market day unavailable',
-      'Game unavailable','Finish the session','selected window','strategy version','Game has ended','Recorded','Opening','Spread','Contract','Use a single'];
+      'Detailed history expired','Automatic exits','Game unavailable','Finish the session','selected window','strategy version','Game has ended','Recorded','Opening','Spread','Contract','Use a single'];
     return reply({ error: safe.some(prefix => message.includes(prefix)) ? message : 'Game request unavailable' }, 400);
   }
 });

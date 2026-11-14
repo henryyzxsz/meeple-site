@@ -1,5 +1,7 @@
 # Meeple backend
 
+November 13 update: see [the plain-English update guide](docs/november-13-update.md) for the responsive opponent, automatic exits, estimated-price practice, 90-day history and owner controls.
+
 This folder is the server-side half of Meeple's game. It contains the code deployed to Supabase, the database migrations, the historical-price importer, and tests. It does not include brokerage keys, user data, market-data downloads, or the separate Python/Alpaca bot that Grok runs.
 
 The website and Claude's UI live elsewhere in this same repository. The browser adapter is `components/meeple-client.ts`; the game screen is `components/ConnectedChallenge.tsx`. This backend export does not change either.
@@ -11,7 +13,8 @@ The website and Claude's UI live elsewhere in this same repository. The browser 
 | `game-core.js` | The money and order rules: $10,000, fills, positions, collateral, closing and returns. |
 | `game-service.js` | Starts a game, processes player actions, runs Meeple, and prepares safe browser responses. |
 | `replay-clock.js` | Converts real elapsed seconds into the reached historical market minute. |
-| `strategy-game.js` | The active game-only opponent, `meeple-game-active-v2`. |
+| `strategy-game.js` | Frozen v2 game opponent for existing games. |
+| `strategy-responsive.js` | The v3 minute-by-minute opponent with historical-news position sizing. |
 | `strategy-active.js` | Legacy v1 strategy, retained for games already pinned to it. |
 | `historical-pricing.js` | Converts historical option bars into clearly labeled simulated bid/ask fills. |
 | `alpaca-import.js` | Downloads the latest completed exchange session using existing Alpaca data access. |
@@ -79,7 +82,7 @@ The legacy gateway verifier is disabled in `config.toml` because each handler pe
 - Speed values are 60/120/300: 1/2/5 market-minute candles per real second. No pause. A round ends at its selected window, not at the rest of the trading day.
 - Every new session starts with $10,000. Multiple positions, calls/puts and two-leg vertical spreads are supported. Cash/collateral checks apply; no margin.
 - Both players use the same historical prices, available contracts and fill engine. The browser cannot submit its own fills, balance, account identity or clock.
-- Meeple's active game profile checks completed five-minute candles, with at most 5% of its equity budgeted per entry. It is separate from Grok's Alpaca paper bot. There is no forced trade on flat/invalid data.
+- The approved v3 profile checks each completed minute, normally confirms two candles, and uses a fixed 10% equity budget (5% with conflicting historical news). Its exact entry and exit rules are in the update guide. Existing v1/v2 games keep their pinned strategy.
 - The first completed session per account/index/Eastern day is saved. Later practice does not overwrite it. Early finish is retryable and unsaved. A practice win can unlock that index until midnight Eastern.
 - The winner has the higher whole-session percentage return. Own result comes first; Meeple's actual trade history is available only after finishing.
 - One active run per account. Starting another abandons the prior run. Leaving is a best-effort abandon from the UI; server clock/expiry still enforce the run.
@@ -104,7 +107,6 @@ Daily SPY/QQQ/IWM imports and an evening retry are enabled through Supabase Cron
 
 - Public email-code delivery; owner Google sign-in was tested, but email OTP delivery is not configured/verified for public visitors.
 - Expanded unlocked daily Meeple statistics beyond current own-account results and unlock flags.
-- Player stop-loss/take-profit server orders; these are not exposed by the authenticated API.
 - Human demonstration collection, training, backtesting approval and bot-learning pipeline. The game opponent is rule-based, not a self-training model.
 - A complete local Supabase bootstrap and reviewed adoption of hosted dashboard migrations into CLI history.
 

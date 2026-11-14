@@ -402,6 +402,308 @@ var require_strategy_game = __commonJS({
   }
 });
 
+// backend/news-context.js
+var require_news_context = __commonJS({
+  "backend/news-context.js"(exports, module) {
+    "use strict";
+    var UP = /\b(rally|rallies|surge|surges|gain|gains|higher|rebound|record high|stocks rise|shares rise)\b/i;
+    var DOWN = /\b(fall|falls|drop|drops|lower|sell-off|selloff|plunge|stocks slide|recession fears)\b/i;
+    var MARKET = /\b(fed|fomc|inflation|cpi|pce|payroll|jobs|treasury|yields|economy|stock market|wall street|s&p|nasdaq|russell|tariff)\b/i;
+    function normalizeNews(articles, symbol) {
+      const seen = /* @__PURE__ */ new Set();
+      return articles.flatMap((n) => {
+        const title = String(n.headline || n.title || "").replace(/<[^>]*>/g, "").slice(0, 500);
+        const created = Date.parse(n.created_at || n.at), updated = Date.parse(n.updated_at || n.created_at || n.at);
+        const relevant = (n.symbols || []).includes(symbol) || MARKET.test(title);
+        if (!relevant || !title || !Number.isFinite(created) || !Number.isFinite(updated)) return [];
+        const key = String(n.id || title);
+        if (seen.has(key)) return [];
+        seen.add(key);
+        const up = UP.test(title), down = DOWN.test(title);
+        return [{
+          id: key,
+          title,
+          time: Math.max(created, updated),
+          source: String(n.source || "Alpaca news").slice(0, 80),
+          url: /^https:\/\//.test(n.url || "") ? n.url : null,
+          direction: up && !down ? 1 : down && !up ? -1 : 0
+        }];
+      }).sort((a, b) => a.time - b.time);
+    }
+    function newsContext(day, time, direction) {
+      const visible = (day.news || []).filter((n) => n.time <= time && n.time >= time - 4 * 36e5);
+      const votes = visible.reduce((sum, n) => sum + n.direction, 0);
+      const conflict = votes !== 0 && Math.sign(votes) !== direction;
+      return {
+        status: !visible.length ? "unavailable" : conflict ? "conflicting" : votes === 0 ? "mixed" : "confirming",
+        sizeMultiplier: conflict ? 0.5 : 1,
+        headlines: visible.slice(-5),
+        explanation: !visible.length ? "Relevant historical news is unavailable; using chart rules." : conflict ? "Headline direction conflicts with the chart; the position budget is halved." : "Available historical headlines do not oppose this setup."
+      };
+    }
+    async function importNews(request, symbol, from, until) {
+      const rows = [];
+      let token;
+      try {
+        for (let page = 0; page < 5; page++) {
+          const query = new URLSearchParams({ start: from, end: until, limit: "50", sort: "asc", include_content: "false" });
+          if (token) query.set("page_token", token);
+          const response = await request("data", "/v1beta1/news?" + query);
+          rows.push(...response.news || []);
+          token = response.next_page_token;
+          if (!token) break;
+        }
+        return { news: normalizeNews(rows, symbol), newsStatus: token ? "partial" : "available" };
+      } catch {
+        return { news: [], newsStatus: "unavailable" };
+      }
+    }
+    module.exports = { normalizeNews, newsContext, importNews };
+  }
+});
+
+// backend/strategy-responsive.js
+var require_strategy_responsive = __commonJS({
+  "backend/strategy-responsive.js"(exports, module) {
+    "use strict";
+    var { placeOrder, mark } = require_game_core();
+    var { newsContext } = require_news_context();
+    var VERSION = "meeple-game-responsive-v3";
+    var CONFIG = Object.freeze({
+      entryBudgetFraction: 0.1,
+      conflictingNewsMultiplier: 0.5,
+      stopLossPercent: 25,
+      takeProfitPercent: 30,
+      maximumHoldMinutes: 15,
+      maximumSessionLoss: 1e3,
+      maximumEntries: 20
+    });
+    var MINUTE = 6e4;
+    var round = (n) => Math.round(n * 100) / 100;
+    function features(frames) {
+      const bars = frames.slice(-30), last = bars.at(-1), prev = bars.at(-2), before = bars.at(-3);
+      if (!before || last.time - prev.time > 3 * MINUTE || prev.time - before.time > 3 * MINUTE) return null;
+      const ema = (length) => bars.reduce((v, b, i) => i ? v + (b.close - v) * 2 / (length + 1) : b.close, 0);
+      const volume = bars.reduce((sum, b) => sum + (b.volume || 0), 0);
+      const vwap = volume ? bars.reduce((sum, b) => sum + (b.high + b.low + b.close) / 3 * (b.volume || 0), 0) / volume : null;
+      const range = last.high - last.low;
+      const avgVolume = bars.slice(0, -1).reduce((sum, b) => sum + (b.volume || 0), 0) / (bars.length - 1);
+      return {
+        last,
+        prev,
+        before,
+        fast: ema(3),
+        slow: ema(8),
+        vwap,
+        body: range ? Math.abs(last.close - last.open) / range : 0,
+        relativeVolume: avgVolume ? (last.volume || 0) / avgVolume : 0
+      };
+    }
+    function signal(f) {
+      if (!f || f.vwap === null || f.body < 0.15) return null;
+      const { last: a, prev: b, before: c } = f;
+      for (const direction of [1, -1]) {
+        const two = direction * (a.close - b.close) > 0 && direction * (b.close - c.close) > 0;
+        const strong = f.body >= 0.65 && f.relativeVolume >= 1.5 && direction * (a.close - (direction === 1 ? b.high : b.low)) > 0;
+        const aligned = direction * (a.close - f.vwap) > 0 && direction * (a.close - a.open) > 0;
+        if (aligned && (two || strong) && direction * (f.fast - f.slow) > 0) return {
+          kind: direction === 1 ? "call" : "put",
+          direction,
+          trigger: "trend",
+          reason: strong && !two ? "A strong completed candle broke the prior range with elevated volume and VWAP agreement." : "Two completed candles confirmed the trend, with price and the short moving averages aligned with VWAP."
+        };
+        if (aligned && two && direction * (c.close - f.vwap) <= 0 && direction * (a.close - (direction === 1 ? b.high : b.low)) > 0) return {
+          kind: direction === 1 ? "call" : "put",
+          direction,
+          trigger: "reversal",
+          reason: "Two completed candles confirmed a reversal across VWAP and broke the prior candle range."
+        };
+      }
+      return null;
+    }
+    function step(day, game) {
+      const frame = day.frames[game.cursor];
+      const brain = game.brain ||= { version: VERSION, entries: 0, realized: 0, position: null, thoughts: [], closedTrades: [], lastDecision: null, lastExit: null };
+      if (brain.version !== VERSION) throw new Error("Unsupported strategy version");
+      if (brain.lastDecision === frame.time) return;
+      brain.lastDecision = frame.time;
+      const thought = (text) => brain.thoughts.push({ time: frame.time, text });
+      const f = features(day.frames.slice(0, game.cursor + 1));
+      if (brain.position) {
+        const p = brain.position, q = frame.quotes[p.contract];
+        if (q && q.tradable !== false) {
+          const change = (q.bid / p.entry - 1) * 100;
+          const opposite = signal(f);
+          const reason = change <= -CONFIG.stopLossPercent ? "The option reached the 25% loss trigger." : change >= CONFIG.takeProfitPercent ? "The option reached the 30% profit trigger." : frame.time - p.entryTime >= CONFIG.maximumHoldMinutes * MINUTE ? "The 15-minute holding window ended." : opposite && opposite.kind !== p.kind ? "Completed candles confirmed the opposite direction." : null;
+          if (reason) {
+            const fill = placeOrder(day, game, "meeple", [{ contract: p.contract, side: "sell", quantity: p.remaining }]).fills[0];
+            const profit = round((fill.price - p.entry) * p.remaining * 100);
+            brain.realized = round(brain.realized + profit);
+            brain.closedTrades.push({ ...p, exitTime: frame.time, profit, reason, exitReason: reason });
+            brain.position = null;
+            brain.lastExit = frame.time;
+            thought("Exit: " + reason);
+          }
+        }
+        if (brain.position) return;
+      }
+      if (game.cursor >= game.endIndex || brain.lastExit === frame.time) return;
+      if (brain.entries >= CONFIG.maximumEntries || mark(game.meeple, day, game) <= 1e4 - CONFIG.maximumSessionLoss) {
+        thought("Skipped: the session risk limit was reached.");
+        return;
+      }
+      const candidate = signal(f);
+      if (!candidate) {
+        thought("Watching: waiting for two directional candles or one strong volume-backed breakout.");
+        return;
+      }
+      const news = newsContext(day, frame.time, candidate.direction);
+      const budget = Math.min(game.meeple.cash, mark(game.meeple, day, game) * CONFIG.entryBudgetFraction * news.sizeMultiplier);
+      const options = (day.contracts || []).filter((c) => c.type === candidate.kind && Math.abs(c.strike / frame.close - 1) <= 0.01).filter((c) => {
+        const q = frame.quotes[c.symbol];
+        return q && q.tradable !== false && q.ask >= 0.5 && q.ask * 100 <= budget;
+      }).sort((a, b) => Math.abs(a.strike - frame.close) - Math.abs(b.strike - frame.close) || a.symbol.localeCompare(b.symbol));
+      const contract = options[0];
+      if (!contract) {
+        thought("Skipped: the chart qualifies, but no available contract fits the position budget and near-the-money rules. " + news.explanation);
+        return;
+      }
+      const entry = frame.quotes[contract.symbol].ask, quantity = Math.floor(budget / (entry * 100));
+      placeOrder(day, game, "meeple", [{ contract: contract.symbol, side: "buy", quantity }]);
+      brain.position = {
+        contract: contract.symbol,
+        kind: candidate.kind,
+        entry,
+        entryTime: frame.time,
+        remaining: quantity,
+        original: quantity,
+        entryReason: candidate.reason,
+        news,
+        budget,
+        trigger: candidate.trigger
+      };
+      brain.entries++;
+      thought("Entry: " + candidate.reason + " " + news.explanation);
+    }
+    function finalize(day, game) {
+      const brain = game.brain, p = brain?.position;
+      if (!p) return;
+      const fill = game.meeple.trades.findLast((t) => t.automatic && t.contract === p.contract);
+      if (!fill) return;
+      const reason = "The selected game window ended; remaining contracts closed using the same rules as the player.";
+      brain.closedTrades.push({ ...p, remaining: 0, exitTime: fill.time, profit: round((fill.price - p.entry) * p.remaining * 100), reason, exitReason: reason });
+      brain.thoughts.push({ time: fill.time, text: "Exit: " + reason });
+      brain.position = null;
+    }
+    module.exports = { VERSION, CONFIG, features, signal, step, finalize };
+  }
+});
+
+// backend/estimated-pricing.js
+var require_estimated_pricing = __commonJS({
+  "backend/estimated-pricing.js"(exports, module) {
+    "use strict";
+    var VERSION = "estimated-practice-v1";
+    function cdf(x) {
+      const t = 1 / (1 + 0.2316419 * Math.abs(x));
+      const tail = Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+      return x >= 0 ? 1 - tail : tail;
+    }
+    function estimate(contract, frame, closeTime) {
+      const s = frame.close, k = contract.strike, t = Math.max(0, closeTime - frame.time) / (365 * 864e5);
+      const intrinsic = Math.max(0, contract.type === "call" ? s - k : k - s);
+      if (!t) return intrinsic;
+      const sd = 0.35 * Math.sqrt(t), d1 = (Math.log(s / k) + sd * sd / 2) / sd, d2 = d1 - sd;
+      return Math.max(intrinsic, contract.type === "call" ? s * cdf(d1) - k * cdf(d2) : k * cdf(-d2) - s * cdf(-d1));
+    }
+    function withEstimatedPrices(day, mode) {
+      if (!mode || mode === "historical") return day;
+      if (mode !== VERSION) throw new Error("Invalid pricing mode");
+      const round = (n) => Math.round(n * 100) / 100;
+      const frames = day.frames.map((frame) => {
+        const quotes = { ...frame.quotes };
+        for (const c of day.contracts || []) {
+          if (quotes[c.symbol]?.tradable !== false && quotes[c.symbol]) continue;
+          if (c.expiry !== day.date || !Number.isFinite(c.strike) || c.strike <= 0) continue;
+          const value = estimate(c, frame, day.frames.at(-1).time), spread = Math.max(0.01, value * 0.025);
+          quotes[c.symbol] = {
+            bid: Math.max(0, round(value - spread)),
+            ask: Math.max(0.01, round(value + spread)),
+            time: frame.time,
+            simulated: true,
+            estimated: true,
+            tradable: true,
+            model: VERSION
+          };
+        }
+        return { ...frame, quotes };
+      });
+      return { ...day, frames, pricing: {
+        ...day.pricing,
+        kind: VERSION,
+        label: "Estimated prices allowed \xB7 practice only",
+        description: "Missing or stale option prices use a fixed 35% volatility model, zero rates and same-day expiry. These are estimates, not recorded prices. This round cannot save competitive results or unlock stats."
+      } };
+    }
+    module.exports = { VERSION, withEstimatedPrices, estimate };
+  }
+});
+
+// backend/automatic-exits.js
+var require_automatic_exits = __commonJS({
+  "backend/automatic-exits.js"(exports, module) {
+    "use strict";
+    var { placeOrder } = require_game_core();
+    function validateExit(settings, legs, game) {
+      if (settings == null) return null;
+      const { stopLossPercent = null, takeProfitPercent = null } = settings;
+      if (stopLossPercent === null && takeProfitPercent === null) return null;
+      for (const [value, max] of [[stopLossPercent, 99], [takeProfitPercent, 1e3]]) {
+        if (value !== null && (!Number.isFinite(value) || value <= 0 || value > max)) throw new Error("Invalid automatic exit percentage");
+      }
+      if (legs.some((l) => game.player.positions[l.contract])) throw new Error("Automatic exits require a new position; close the existing contract first");
+      if (legs.length === 1 && legs[0].side !== "buy") throw new Error("Automatic exits support long options and vertical spreads");
+      return { stopLossPercent, takeProfitPercent };
+    }
+    function recordExit(game, fills, settings, id) {
+      game.automaticExits = (game.automaticExits || []).filter((p) => !p.legs.some((l) => fills.some((f) => f.contract === l.contract)));
+      if (!settings) return;
+      const entryValue = fills.reduce((sum, f) => sum + (f.side === "buy" ? 1 : -1) * f.quantity * f.price * 100, 0);
+      const width = fills.length === 2 ? Math.abs(Number(fills[0].contract.slice(-8)) - Number(fills[1].contract.slice(-8))) / 1e3 * 100 * fills[0].quantity : 0;
+      const basis = entryValue > 0 ? entryValue : width + entryValue;
+      if (basis <= 0) throw new Error("Invalid automatic exit risk basis");
+      game.automaticExits.push({ id, ...settings, entryValue, basis, legs: fills.map(({ contract, quantity, side }) => ({ contract, quantity, side })), createdAt: fills[0].time });
+    }
+    function processExits(day, game) {
+      const frame = day.frames[game.cursor], keep = [];
+      for (const p of game.automaticExits || []) {
+        if (p.legs.some((l) => (game.player.positions[l.contract] || 0) !== (l.side === "buy" ? l.quantity : -l.quantity))) continue;
+        if (p.legs.some((l) => !frame.quotes[l.contract] || frame.quotes[l.contract].tradable === false)) {
+          keep.push(p);
+          continue;
+        }
+        const value = p.legs.reduce((sum, l) => {
+          const q = frame.quotes[l.contract];
+          return sum + (l.side === "buy" ? q.bid : -q.ask) * l.quantity * 100;
+        }, 0);
+        const change = (value - p.entryValue) / p.basis * 100;
+        const reason = p.stopLossPercent !== null && change <= -p.stopLossPercent ? "stop-loss" : p.takeProfitPercent !== null && change >= p.takeProfitPercent ? "take-profit" : null;
+        if (!reason) {
+          keep.push(p);
+          continue;
+        }
+        const fills = placeOrder(day, game, "player", p.legs.map((l) => ({ ...l, side: l.side === "buy" ? "sell" : "buy" }))).fills;
+        for (const fill of fills) {
+          fill.automatic = true;
+          fill.exitReason = reason;
+        }
+      }
+      game.automaticExits = keep;
+    }
+    module.exports = { validateExit, recordExit, processExits };
+  }
+});
+
 // backend/strategy-active.js
 var require_strategy_active = __commonJS({
   "backend/strategy-active.js"(exports, module) {
@@ -612,7 +914,10 @@ var require_game_service = __commonJS({
     var { startGame, placeOrder, finish, mark } = require_game_core();
     var { replayCursor } = require_replay_clock();
     var activeStrategy = require_strategy_game();
-    var strategies = { [activeStrategy.VERSION]: activeStrategy, "meeple-replay-active-v1": require_strategy_active() };
+    var responsiveStrategy = require_strategy_responsive();
+    var { withEstimatedPrices } = require_estimated_pricing();
+    var { validateExit, recordExit, processExits } = require_automatic_exits();
+    var strategies = { [responsiveStrategy.VERSION]: responsiveStrategy, [activeStrategy.VERSION]: activeStrategy, "meeple-replay-active-v1": require_strategy_active() };
     var UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
     function validId(id) {
       if (!UUID.test(id || "")) throw new Error("Invalid request identifier");
@@ -638,6 +943,9 @@ var require_game_service = __commonJS({
         // Contract quotes are always from the currently revealed frame.
         contracts: (day.contracts || []).map((c) => ({ ...c, quote: frame.quotes[c.symbol] || null })),
         player: { ...state.player, equity: mark(state.player, day, state) },
+        automaticExits: state.automaticExits || [],
+        competitiveEligible: state.competitiveEligible !== false,
+        pricingMode: state.pricingMode || "historical",
         brain: { explanationType: "Rule-based reconstruction", thoughts: state.brain?.thoughts || [] },
         result: state.completed ? { playerReturn: state.result?.playerReturn } : null,
         comparisonAvailable: status === "finished"
@@ -668,17 +976,21 @@ var require_game_service = __commonJS({
         return { date: day2.date, index: day2.symbol, startIndex: start, premarket, candles: day2.frames.slice(0, start + 1).map(({ quotes, ...bar }) => bar) };
       }
       if (action === "start") {
-        const strategy2 = activeStrategy;
+        const version = repository.activeStrategy ? await repository.activeStrategy() : activeStrategy.VERSION;
+        const strategy2 = strategies[version];
+        if (!strategy2) throw new Error("Unsupported strategy version");
         validId(input.requestId);
         if (![60, 120, 300].includes(input.speed) || ![60, 90, 120].includes(input.durationMinutes)) throw new Error("Invalid session speed or length");
         const market = await repository.market(input.index);
         if (!market) throw new Error("Market day unavailable");
-        const day2 = await repository.day(market.storage_path);
+        const day2 = withEstimatedPrices(await repository.day(market.storage_path), input.pricingMode);
         const state2 = startGame(day2, { startIndex: input.startIndex, durationMinutes: input.durationMinutes, speed: input.speed, strategyVersion: strategy2.VERSION });
         if (day2.frames[state2.cursor].time + state2.durationMinutes * 6e4 > day2.frames.at(-1).time) throw new Error("The selected window extends beyond market close");
         state2.endTime = day2.frames[state2.startIndex].time + state2.durationMinutes * 6e4;
         state2.endIndex = day2.frames.findLastIndex((f) => f.time <= state2.endTime);
         state2.marketPath = market.storage_path;
+        state2.pricingMode = input.pricingMode || "historical";
+        state2.competitiveEligible = state2.pricingMode === "historical";
         state2.brain = null;
         strategy2.step(day2, state2);
         const row2 = await repository.create({
@@ -688,14 +1000,15 @@ var require_game_service = __commonJS({
           closeSeconds: state2.durationMinutes * 60 / state2.speed,
           requestId: input.requestId
         });
-        return publicState(row2, await repository.day(row2.state.marketPath), row2.state, row2.status);
+        return publicState(row2, withEstimatedPrices(await repository.day(row2.state.marketPath), row2.state.pricingMode), row2.state, row2.status);
       }
       validId(input.gameId);
       if (action !== "state" && action !== "comparison") validId(input.requestId);
       const row = await repository.load(accountId, input.gameId, input.requestId || null);
       if (!row) throw new Error("Game unavailable");
       const state = structuredClone(row.state);
-      const day = await repository.day(state.marketPath);
+      if (state.detailsExpired) throw new Error("Detailed history expired; lifetime results remain available");
+      const day = withEstimatedPrices(await repository.day(state.marketPath), state.pricingMode);
       if (row.receipt) return { ...publicState(row, day, state, row.status), receipt: row.receipt };
       const strategy = strategies[state.strategyVersion];
       if (!strategy) throw new Error("This strategy version is unavailable");
@@ -708,11 +1021,12 @@ var require_game_service = __commonJS({
           result: state.result,
           playerTrades: state.player.trades,
           meepleTrades: state.meeple.trades,
-          meepleReview: state.brain?.closedTrades || []
+          meepleReview: state.brain?.closedTrades || [],
+          competitiveEligible: state.competitiveEligible !== false
         };
       }
       if (row.status !== "active") return publicState(row, day, state, row.status);
-      if (!["state", "order", "finish", "abandon"].includes(action)) throw new Error("Unknown game action");
+      if (!["state", "order", "cancel-exit", "finish", "abandon"].includes(action)) throw new Error("Unknown game action");
       const time = replayCursor({
         frames: day.frames,
         startIndex: state.startIndex,
@@ -736,14 +1050,19 @@ var require_game_service = __commonJS({
       const before = state.cursor;
       for (let i = state.cursor + 1; i <= time.cursor; i++) {
         state.cursor = i;
+        processExits(day, state);
         strategy.step(day, state);
       }
       let traded = false;
       let status = "active";
       if (time.status === "completed" || action === "finish") {
         state.result = finish(day, state);
+        state.automaticExits = [];
         strategy.finalize?.(day, state);
         status = "finished";
+      } else if (action === "cancel-exit") {
+        validId(input.exitId);
+        state.automaticExits = (state.automaticExits || []).filter((p) => p.id !== input.exitId);
       } else if (action === "order") {
         if (!Array.isArray(input.legs) || input.legs.some((l) => !l || typeof l !== "object")) throw new Error("Invalid order legs");
         const openingLong = input.legs.filter((l) => l.side === "buy" && (state.player.positions[l.contract] || 0) + l.quantity > Math.max(0, state.player.positions[l.contract] || 0));
@@ -757,7 +1076,9 @@ var require_game_service = __commonJS({
           }, 0);
           if (debit > 0 && debit < 0.5) throw new Error("Opening debit spreads requires a net premium of at least $0.50");
         }
-        placeOrder(day, state, "player", input.legs.map((l) => ({ contract: l.contract, side: l.side, quantity: l.quantity })));
+        const exit = validateExit(input.automaticExit, input.legs, state);
+        const order = placeOrder(day, state, "player", input.legs.map((l) => ({ contract: l.contract, side: l.side, quantity: l.quantity })));
+        recordExit(state, order.fills, exit, input.requestId);
         traded = true;
       }
       const response = publicState(row, day, state, status);
@@ -819,6 +1140,7 @@ Deno.serve(async (request) => {
     return result;
   }
   const repository = {
+    activeStrategy: () => rpc("meeple_active_strategy", {}),
     market: (index) => rpc("meeple_load_market", { p_index: index }),
     async day(path) {
       if (!/^(SPY|QQQ|IWM)\/\d{4}-\d{2}-\d{2}\/[a-f0-9]{64}\.json$/.test(path)) throw new Error("Invalid market path");
@@ -862,8 +1184,15 @@ Deno.serve(async (request) => {
     const input = raw ? JSON.parse(raw) : Object.fromEntries(url.searchParams);
     if (!input || typeof input !== "object" || Array.isArray(input)) return reply({ error: "Invalid request" }, 400);
     const action = input.action;
-    if (!["setup", "preview", "start", "state", "order", "finish", "comparison", "abandon"].includes(action)) return reply({ error: "Unknown action" }, 400);
-    if (["start", "order", "finish", "abandon"].includes(action) && request.method !== "POST") return reply({ error: "Use POST" }, 405);
+    if (!["setup", "preview", "start", "state", "order", "cancel-exit", "finish", "comparison", "abandon", "admin-status", "approve-strategy"].includes(action)) return reply({ error: "Unknown action" }, 400);
+    if (["start", "order", "cancel-exit", "finish", "abandon"].includes(action) && request.method !== "POST") return reply({ error: "Use POST" }, 405);
+    if (action === "admin-status") return reply(await rpc("meeple_admin_status", { p_account: user.id }));
+    if (action === "approve-strategy") {
+      if (request.method !== "POST") return reply({ error: "Use POST" }, 405);
+      const { VERSION } = require_strategy_responsive();
+      if (input.version !== VERSION) throw new Error("Unsupported strategy version");
+      return reply(await rpc("meeple_approve_strategy", { p_account: user.id, p_version: input.version, p_digest: input.digest }));
+    }
     const result = await gameCommand({ accountId: user.id, action, input, now: Date.now(), repository });
     return reply(result);
   } catch (error) {
@@ -877,6 +1206,8 @@ Deno.serve(async (request) => {
       "No recent",
       "Not enough",
       "Market day unavailable",
+      "Detailed history expired",
+      "Automatic exits",
       "Game unavailable",
       "Finish the session",
       "selected window",
