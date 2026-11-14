@@ -341,6 +341,7 @@ function Gate({onDemo,onSignIn,signing}:{onDemo:()=>void;onSignIn:()=>void;signi
     <div className="pl-or"><span>or</span></div>
     <button type="button" className="pl-btn pl-btn-soft pl-demo-btn" onClick={onDemo}>Try the guest demo <span aria-hidden="true">→</span></button>
     <p className="pl-gate-fine">The demo is one fixed practice session. Nothing is saved.</p>
+    <a className="pl-gate-learn" href="/learn"><span><b>New to options?</b> Take the two-minute guided trade first.</span><i aria-hidden="true">→</i></a>
     <p className="pl-gate-legal">We use your Google account only to sign you in and save your results. Practice money only, not investment advice. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
    </div>
   </div>

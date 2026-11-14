@@ -79,11 +79,6 @@
       "permanent": false
     },
     {
-      "source": "/learn",
-      "destination": "/",
-      "permanent": false
-    },
-    {
       "source": "/ledger",
       "destination": "/#scoreboard",
       "permanent": false

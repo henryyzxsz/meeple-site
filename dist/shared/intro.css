@@ -104,8 +104,14 @@ html{overflow-x:clip}
 .m-math{display:flex;align-items:baseline;justify-content:center;gap:10px;height:84px;margin-bottom:18px;font:600 clamp(22px,2.4vw,30px) "IBM Plex Mono",monospace;color:#2c3038}
 .m-math i{color:#666d79;font-style:normal}.m-math b{color:var(--m-amber);text-shadow:0 0 24px #f4b66b55}
 
-.m-honest{max-width:680px;margin:clamp(40px,7vh,72px) auto 0!important;color:#515762;font-size:16px;text-align:center}
-.m-center{display:flex;justify-content:center;margin-top:24px}
+/* The way into the guided first trade at /learn. */
+.m-guide{display:grid;grid-template-columns:minmax(0,1.5fr) auto;align-items:center;gap:24px clamp(24px,4vw,56px);margin-top:clamp(40px,7vh,72px);padding:clamp(24px,3.4vw,40px);border:1px solid #2f62d633;border-radius:26px;background:radial-gradient(70% 120% at 100% 0%,#dcd3ff66,transparent 60%),radial-gradient(60% 100% at 0% 100%,#c9dbff66,transparent 60%),#fff;box-shadow:0 40px 80px -50px #2f62d666}
+.m-guide h3{margin:8px 0 10px!important;font-size:clamp(28px,3.4vw,44px);line-height:1.04;letter-spacing:-.04em}
+.m-guide p:not(.m-eyebrow){max-width:560px;color:#3f4757;font-size:17px;line-height:1.55}
+.m-guide-go{display:grid;gap:12px;justify-items:stretch}
+.m-guide-go .m-btn{justify-content:center}
+.m-btn-ghost[href]:hover span{transform:translateX(3px)}
+.m-honest{max-width:680px;margin:28px auto 0!important;color:#515762;font-size:16px;text-align:center}
 
 /* The game, told step by step while the screen stays in view. */
 .m-story{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:start}
@@ -201,6 +207,7 @@ html{overflow-x:clip}
 @media (max-width:1000px){.m-pillars,.m-learn{grid-template-columns:minmax(0,1fr)}.m-books{grid-template-columns:repeat(2,minmax(0,1fr))}.m-minds{grid-template-columns:repeat(2,minmax(0,1fr))}.m-rail{display:none}}
 @media (max-width:800px){
  .m-home{margin-top:-23px}
+ .m-guide{grid-template-columns:minmax(0,1fr)}
  /* On phones the screen stays put and plays the three steps by itself, with every step readable below it. */
  .m-story{grid-template-columns:minmax(0,1fr);gap:8px}
  .m-frame{position:relative;top:auto}

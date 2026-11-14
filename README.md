@@ -36,13 +36,14 @@ The preview serves `dist/` the way Vercel does, with the redirects and security 
 | Address | What it is | Where it lives |
 |---|---|---|
 | `/` | Home, the one intro page: "This is Meeple.", the campaign, options basics and the game walkthrough, then Dashboard, News and About as sections of the same page | `dist/index.html` |
+| `/learn` | The guided first trade: one made-up practice trade in five steps, with a different lesson each day | `dist/learn.html` |
 | `/challenge` | The game: trade an hour, then the reveal | `dist/challenge.html`, built from `components/` and `app/` |
 | `/bot` | The paper bot, live | `dist/bot.html` |
 | `/contact` | The contact form | `dist/contact.html` |
 | `/privacy`, `/terms` | The fine print | `dist/privacy.html`, `dist/terms.html` |
 | anything else | The 404 page | `dist/404.html` |
 
-Every page's menu is Home, Play, Dashboard, News, About, Contact, and its logo goes to Home. Disclosures, Privacy, Terms and Versions are in the footers. There used to be a separate welcome page at `/` with Home at `/home`; they were merged into one page on Nov 11, 2026, so the site opens straight on Home. Old addresses (`/home`, `/play`, `/about`, `/disclosures`, `/how-to-play`, `/lab`, `/meet`, `/intro`, `/dashboard`) redirect in `vercel.json`, and a saved link such as `/home#news` keeps its section and lands on `/#news`.
+Every page's menu is Home, Play, Dashboard, News, About, Contact, and its logo goes to Home. Disclosures, Privacy, Terms and Versions are in the footers. There used to be a separate welcome page at `/` with Home at `/home`; they were merged into one page on Nov 11, 2026, so the site opens straight on Home. The guided lesson at `/learn` isn't in the menu; Home and the Play sign-in card lead to it. Old addresses (`/home`, `/play`, `/about`, `/disclosures`, `/how-to-play`, `/lab`, `/meet`, `/intro`, `/dashboard`) redirect in `vercel.json`, and a saved link such as `/home#news` keeps its section and lands on `/#news`.
 
 ### Frontend: `dist/`
 
@@ -50,6 +51,11 @@ Vercel serves `dist/` as it is checked in; there is no site-wide build.
 
 - `index.html` with `assets/index-brain-*.js` and `assets/index-graphite-*.css`: Home and the main site. Its sections switch by the address hash (`#scoreboard`, `#news`, `#about`), so links within Home scroll with JavaScript instead of using `#` links. The old home elements the main script writes to (`playsample`, `herotalk`, `hometoday`, `homeagents`, `homerecord`) stay in a hidden block; removing them would crash the script.
 - `shared/intro.css`, `shared/intro.js`: Home's top section, each part once: the hero, the campaign, options basics in three steps, the game walkthrough, the reveal, the six views, the playbooks, the rules and the scroll effects. There are no jargon flip cards and no recap of numbers; terms are explained where they appear. The hero chart is a drawn illustration, not market data, and says so. The example trade card is a real replay from Nov 2, 2026.
+- `learn.html` with `shared/learn-engine.js`, `shared/learn.js` and `shared/learn.css`: the guided first trade. Home's hero, Home's basics callout and the Play sign-in card link to it.
+  - **Steps:** see an option written the confusing way and then in plain English, read a chart with Meeple's six views, choose a call, a put or to wait, watch 15 minutes play (you can sell at any moment), then see why it ended that way: the result split into the price move and time passing, Meeple's own plan and result, and what each other choice would have done.
+  - **Prices are made up** and say so on the page. `learn-engine.js` holds six short stories about a pretend fund near $100, each built to teach one idea (a call gains when price rises, a put when it falls, decide your exit first, time costs money, give an idea room, volume shows who means it). Option pricing is simplified to two parts, 60 cents per dollar of movement and 18 cents of time over the 15 minutes, so both are easy to see. `tests/learn.test.cjs` checks every story ends the way it says across many seeds.
+  - **It stays fresh:** the lesson is picked by the calendar day, and the small wiggles in each story change every six days. Finished lessons and a day streak are kept in the browser (`localStorage` key `meeple-learn`), nowhere else.
+  - **No spoilers:** the chart's scale only grows with candles already shown, the lesson's title appears after you choose, and Meeple's call is revealed after yours.
 - `shared/cinema.css`, `shared/cinema.js`: one look for every page, loaded last: calm daylight colors with soft glows, big headings, rounded white panels, dark pill buttons, a blurred sticky header, scroll reveals, a pointer glow on cards, and the Contact page layout.
 - `shared/contact.js`: sends the Contact form to `/api/request`.
 - `shared/site-extras.css`, `shared/site-extras.js`: the cookie banner, analytics that load only after Accept, form messages, and phone text sizes.

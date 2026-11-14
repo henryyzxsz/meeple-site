@@ -6,7 +6,7 @@ const path = require("node:path");
 const root = path.join(__dirname, ".."), dist = path.join(root, "dist");
 const read = f => fs.readFileSync(path.join(dist, f), "utf8");
 const vercel = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
-const PUBLIC_PAGES = { "/": "index.html", "/challenge": "challenge.html", "/bot": "bot.html", "/contact": "contact.html", "/privacy": "privacy.html", "/terms": "terms.html" };
+const PUBLIC_PAGES = { "/": "index.html", "/learn": "learn.html", "/challenge": "challenge.html", "/bot": "bot.html", "/contact": "contact.html", "/privacy": "privacy.html", "/terms": "terms.html" };
 const allFiles = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? allFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 const exists = url => {
   const clean = url.split(/[?#]/)[0];
