@@ -22,7 +22,7 @@ export interface Level {price:number;label:string;color:string}
 const NONE:Bar[]=[];
 type Lines={vwap:(number|null)[];ema9:(number|null)[];ema21:(number|null)[];rsi:(number|null)[];range:ReturnType<typeof series>['range']};
 /** bars are the session's 1-minute candles. premarket candles (before 9:30) are drawn first, shaded, with no indicators. */
-export default function PlayChart({bars:raw,premarket=NONE,startIndex:rawStart,endIndex:rawEnd,live,perSecond,marks,focus,symbol,dateText,label,children,whole,ahead:aheadMinutes=0,aheadLabel,lookLabel='LOOK BACK',levels=[],onPick}:{bars:Bar[];premarket?:Bar[];startIndex:number;endIndex:number;live:boolean;perSecond:number;marks:Mark[];focus?:{from:number;to:number}|null;symbol:string;dateText:string;label:string;children?:ReactNode;whole?:boolean;ahead?:number;aheadLabel?:string;lookLabel?:string;levels?:Level[];onPick?:(price:number)=>void}){
+export default function PlayChart({bars:raw,premarket=NONE,startIndex:rawStart,endIndex:rawEnd,live,perSecond,marks,focus,symbol,dateText,label,pricingLabel='Historical prices · simulated fills',children,whole,ahead:aheadMinutes=0,aheadLabel,lookLabel='LOOK BACK',levels=[],onPick}:{bars:Bar[];premarket?:Bar[];startIndex:number;endIndex:number;live:boolean;perSecond:number;marks:Mark[];focus?:{from:number;to:number}|null;symbol:string;dateText:string;label:string;pricingLabel?:string;children?:ReactNode;whole?:boolean;ahead?:number;aheadLabel?:string;lookLabel?:string;levels?:Level[];onPick?:(price:number)=>void}){
  const [inds,setInds]=useState<Set<Ind>>(saved),[look,setLook]=useState(30),[hover,setHover]=useState<number|null>(null),[hoverY,setHoverY]=useState<number|null>(null),[progress,setProgress]=useState(1),[W,setW]=useState(940);
  // The whole-day view can switch to 5-minute candles so a long morning stays readable.
  const [size,setSize]=useState<1|5|null>(null),m=whole?size??(premarket.length?5:1):1;
@@ -112,7 +112,7 @@ export default function PlayChart({bars:raw,premarket=NONE,startIndex:rawStart,e
    </svg>:null}
   </div>
   <div className="pl-read">{reads.length?<><span className="pl-read-label">Quick read</span>{reads.map(r=><span key={r.text} className={`pl-pill pl-pill-${r.tone}`}>{r.text}</span>)}</>:<span className="pl-read-label">Turn on an indicator above for a quick read.</span>}</div>
-  <div className="pl-legend">{live||marks.length?<><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 7H1z" fill={YOU}/></svg>Your buy</span><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9L1 2h8z" fill={UP}/></svg>Your sell, with its result</span></>:null}{marks.some(m=>m.who==='meeple')?<span><i className="pl-dot-meeple"/>Meeple’s trades</span>:null}{children}<span className="pl-legend-note">Historical prices · simulated fills</span></div>
+  <div className="pl-legend">{live||marks.length?<><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1l4 7H1z" fill={YOU}/></svg>Your buy</span><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9L1 2h8z" fill={UP}/></svg>Your sell, with its result</span></>:null}{marks.some(m=>m.who==='meeple')?<span><i className="pl-dot-meeple"/>Meeple’s trades</span>:null}{children}<span className="pl-legend-note">{pricingLabel}</span></div>
   <details className="pl-ind-help"><summary>What do these indicators mean?</summary><ul>{available.map(i=><li key={i.id}><b style={{color:i.color}}>{i.label}</b> {i.help}</li>)}</ul><p>Indicators describe what already happened. Use them as clues, not predictions.</p></details>
  </section>;
 }

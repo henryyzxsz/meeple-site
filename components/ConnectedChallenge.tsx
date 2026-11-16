@@ -111,7 +111,7 @@ function MeepleStory({run,review,pick,onPick}:{run:Run;review:Review;pick:number
   {trips.length>1?<div className="pl-trips" role="group" aria-label="Choose a Meeple trade">{trips.map((x,i)=><button key={i} type="button" aria-pressed={i===pick} onClick={()=>onPick(i)}><span>Trade {i+1} · {timeET(x.opened)}</span><b className={`pl-${tone(x.pnl)}`}>{signed(x.pnl)}</b></button>)}</div>:null}
   <div className="pl-steps" key={pick}>
    <section className="pl-step"><time>{timeET(t.opened)}</time><div><span className="pl-ttag pl-t-entry">{t.long?'Bought':'Sold to open'}</span><h4>{t.long?'Bought':'Sold'} {t.quantity} × {describe(t.contract,run.contracts)} at {money(t.entry)}</h4>{why?<p><b>Why:</b> {why}</p>:null}</div></section>
-   <SixViews views={viewsAt(run.candles,s,at,run.index)} title="What its six views saw at entry" note="A plain read of the candles at that minute. Meeple decides on completed five-minute candles."/>
+   <SixViews views={viewsAt(run.candles,s,at,run.index)} title="What its six views saw at entry" note="Chart context at entry. Meeple’s own notes explain the setup it actually used."/>
    {during.length?<div className="pl-during"><h4>What it was thinking</h4><Thoughts items={during} label="Meeple’s thoughts around this trade"/></div>:null}
    <section className="pl-step pl-step-end"><time>{timeET(t.closed)}</time><div><span className={`pl-ttag pl-t-${t.pnl>=0?'win':'loss'}`}>{t.long?'Sold':'Bought back'}</span><h4>{t.long?'Sold':'Bought back'} at {money(t.exit)} · <span className={`pl-${tone(t.pnl)}`}>{signed(t.pnl)} ({pct(t.pct)})</span></h4><p>Held for {held(t)}.{t.automatic?' It was still open when the window ended, so it closed automatically.':''}</p></div></section>
   </div>
@@ -280,7 +280,7 @@ function AccountGame({session}:{session:AuthSession}){
    <h2 id="pl-verdict" className={`pl-verdict pl-v-${verdict}`}>{verdict==='win'?'You beat Meeple.':verdict==='tie'?'A tie.':'Meeple takes this one.'}</h2>
    <div className="pl-vs"><div className="pl-vs-you"><span>You</span><b>{pct(review.result.playerReturn)}</b></div><span className="pl-vs-mid">vs</span><div className="pl-vs-meeple"><span>Meeple</span><b>{pct(review.result.meepleReturn)}</b></div></div>
    <div className="pl-show" role="radiogroup" aria-label="Trades on the chart">{([['both','Both'],['meeple','Meeple'],['you','You']] as const).map(([v,t])=><button key={v} type="button" role="radio" aria-checked={show===v} onClick={()=>setShow(v)}>{t}</button>)}</div>
-   <PlayChart bars={run.candles} startIndex={run.startIndex} endIndex={run.endIndex} live={false} perSecond={1} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles with ${show==='both'?'your trades and Meeple’s':show==='you'?'your trades':'Meeple’s trades'}`}
+   <PlayChart pricingLabel={run.pricing.label} bars={run.candles} startIndex={run.startIndex} endIndex={run.endIndex} live={false} perSecond={1} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles with ${show==='both'?'your trades and Meeple’s':show==='you'?'your trades':'Meeple’s trades'}`}
     marks={[...(show!=='meeple'?marksFor(review.playerTrades,'you',run.contracts):[]),...(show!=='you'?marksFor(review.meepleTrades,'meeple',run.contracts):[])]}
     levels={show!=='meeple'?levelLines(played):[]} focus={show!=='you'?(()=>{const t=closedTrades(review.meepleTrades)[pick];return t?{from:t.opened,to:t.closed}:null})():null}/>
    <MeepleStory run={run} review={review} pick={pick} onPick={i=>{setPick(i);setShow(v=>v==='you'?'both':v)}}/>
@@ -290,7 +290,7 @@ function AccountGame({session}:{session:AuthSession}){
   </section>:null}
 
   {run&&running?<div className="pl-stage">
-   <div className="pl-stage-left"><PlayChart bars={liveBars} startIndex={run.startIndex} endIndex={run.endIndex} live perSecond={run.speed/60} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles through ${timeET(liveBars.at(-1)!.time)} ET, with your trades`} marks={marksFor(run.player.trades,'you',run.contracts)} levels={levelLines(played)} premarket={early.key===`${run.index}|${run.startIndex}`?early.bars:NO_BARS}/>
+   <div className="pl-stage-left"><PlayChart pricingLabel={run.pricing.label} bars={liveBars} startIndex={run.startIndex} endIndex={run.endIndex} live perSecond={run.speed/60} symbol={run.index} dateText={longDate(run.date)} label={`${run.index} candles through ${timeET(liveBars.at(-1)!.time)} ET, with your trades`} marks={marksFor(run.player.trades,'you',run.contracts)} levels={levelLines(played)} premarket={early.key===`${run.index}|${run.startIndex}`?early.bars:NO_BARS}/>
     <OpenPositions run={run} blocked={blocked} onClose={list=>void closePositions(list)}/>
     {run.automaticExits?.length?<section className="pl-card"><h3>Active automatic exits</h3><ul>{run.automaticExits.map(p=><li key={p.id}>{p.legs.map(l=>describe(l.contract,run.contracts)).join(' / ')} · Stop {p.stopLossPercent==null?'off':`${p.stopLossPercent}%`} · Target {p.takeProfitPercent==null?'off':`${p.takeProfitPercent}%`} <button className="pl-btn pl-btn-soft pl-btn-small" disabled={blocked} onClick={()=>void mutate({action:'cancel-exit',gameId:run.id,exitId:p.id})}>Cancel exits</button></li>)}</ul></section>:null}
     <PlanCard plan={played} budgetHit={budgetHit}/></div>
