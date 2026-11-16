@@ -3,7 +3,7 @@
   "framework": null,
   "outputDirectory": "dist",
   "cleanUrls": true,
-  "buildCommand": "echo prebuilt",
+  "buildCommand": "npm run setup && npm run build",
   "headers": [
     {
       "source": "/(.*)",
@@ -140,3 +140,4 @@
     }
   ]
 }
+
