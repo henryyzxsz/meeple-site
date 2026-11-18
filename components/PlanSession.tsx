@@ -12,7 +12,8 @@ export interface Plan {bias:Bias;levels:{price:number;kind:Kind}[];trigger:strin
 export const EMPTY_PLAN:Plan={bias:'',levels:[],trigger:'',budget:null,exit:null};
 const COLOR:Record<Kind,string>={Resistance:'#b4433c',Support:'#1f7a5c',Entry:'#2f62d6',Target:'#6a55d8',Stop:'#985708',Watch:'#535b6c'};
 const HELP:Record<Kind,string>={Resistance:'a ceiling price has struggled to break',Support:'a floor price has bounced from',Entry:'where you’d get in',Target:'where you’d take profit',Stop:'where your idea is wrong',Watch:'a price to keep an eye on'};
-export const levelLines=(p:Plan|null):Level[]=>(p?.levels??[]).map(l=>({price:l.price,label:l.kind,color:COLOR[l.kind]}));
+const tone=(k:Kind)=>`var(--lv-${k.toLowerCase()})`;
+export const levelLines=(p:Plan|null):Level[]=>(p?.levels??[]).map(l=>({price:l.price,label:l.kind,color:COLOR[l.kind],tone:tone(l.kind)}));
 export const planParts=(p:Plan)=>[!!p.bias,p.levels.length>0,!!p.trigger.trim(),p.budget!==null||p.exit!==null];
 const BIAS:Record<Exclude<Bias,''>,string>={up:'Up, so calls',down:'Down, so puts',wait:'Wait and see'};
 const IDEAS:Record<string,string[]>={
@@ -65,7 +66,7 @@ export function PlanStep({symbol,dateText,start,duration,speed,preview,premarket
      <p className="pl-note">{charted?'Click the chart to mark a price, or add one of these.':'Type a price to mark it.'} Your levels stay on the chart while you play.</p>
      {quick.length?<div className="pl-quick">{quick.map(([t,v,k])=><button key={t} type="button" disabled={plan.levels.some(l=>Math.abs(l.price-v)<.01)||plan.levels.length>=6} onClick={()=>add(v,k)}>+ {t} <small>{v.toFixed(2)}</small></button>)}</div>:null}
      <form className="pl-addlevel" onSubmit={e=>{e.preventDefault();add(Number(typed));setTyped('')}}><label htmlFor="pl-typed" className="pl-sr">Price to mark</label><input id="pl-typed" type="number" inputMode="decimal" step="0.01" min="0" placeholder="Type a price" value={typed} onChange={e=>setTyped(e.target.value)}/><button type="submit" className="pl-btn pl-btn-soft pl-btn-small" disabled={!typed||plan.levels.length>=6}>Add</button></form>
-     {plan.levels.length?<ul className="pl-levels">{plan.levels.map((l,i)=><li key={l.price}><i style={{background:COLOR[l.kind]}} aria-hidden="true"/><b>{l.price.toFixed(2)}</b><select aria-label={`What ${l.price.toFixed(2)} means`} value={l.kind} onChange={e=>set({levels:plan.levels.map((x,k)=>k===i?{...x,kind:e.target.value as Kind}:x)})}>{KINDS.map(k=><option key={k} value={k}>{k}</option>)}</select><small>{day?`${Math.abs(l.price-day.last).toFixed(2)} ${l.price>=day.last?'above':'below'} the price now · `:''}{HELP[l.kind]}</small><button type="button" aria-label={`Remove ${l.price.toFixed(2)}`} onClick={()=>set({levels:plan.levels.filter((_,k)=>k!==i)})}>×</button></li>)}</ul>:null}
+     {plan.levels.length?<ul className="pl-levels">{plan.levels.map((l,i)=><li key={l.price}><i style={{background:tone(l.kind)}} aria-hidden="true"/><b>{l.price.toFixed(2)}</b><select aria-label={`What ${l.price.toFixed(2)} means`} value={l.kind} onChange={e=>set({levels:plan.levels.map((x,k)=>k===i?{...x,kind:e.target.value as Kind}:x)})}>{KINDS.map(k=><option key={k} value={k}>{k}</option>)}</select><small>{day?`${Math.abs(l.price-day.last).toFixed(2)} ${l.price>=day.last?'above':'below'} the price now · `:''}{HELP[l.kind]}</small><button type="button" aria-label={`Remove ${l.price.toFixed(2)}`} onClick={()=>set({levels:plan.levels.filter((_,k)=>k!==i)})}>×</button></li>)}</ul>:null}
     </section>
     <section><h2><span>3</span>What would make you trade?</h2>
      <label htmlFor="pl-trigger" className="pl-sr">Your trigger</label>
@@ -88,7 +89,7 @@ export function PlanStep({symbol,dateText,start,duration,speed,preview,premarket
 export function PlanCard({plan,budgetHit}:{plan:Plan|null;budgetHit?:boolean}){
  if(!plan||!planParts(plan).some(Boolean))return null;
  return <section className="pl-card pl-plancard" aria-labelledby="pl-plancard-title"><h2 id="pl-plancard-title">Your plan</h2>
-  <div className="pl-planpills">{plan.bias?<span className={`pl-pill pl-pill-${plan.bias==='up'?'up':plan.bias==='down'?'down':'flat'}`}>{BIAS[plan.bias]}</span>:null}{plan.budget!==null?<span className={`pl-pill ${budgetHit?'pl-pill-down':'pl-pill-flat'}`}>Max {money0(plan.budget)} a trade</span>:null}{plan.exit!==null?<span className="pl-pill pl-pill-flat">Out at −{plan.exit}%</span>:null}{plan.levels.map(l=><span key={l.price} className="pl-pill pl-pill-level" style={{borderColor:COLOR[l.kind],color:COLOR[l.kind]}}>{l.kind} {l.price.toFixed(2)}</span>)}</div>
+  <div className="pl-planpills">{plan.bias?<span className={`pl-pill pl-pill-${plan.bias==='up'?'up':plan.bias==='down'?'down':'flat'}`}>{BIAS[plan.bias]}</span>:null}{plan.budget!==null?<span className={`pl-pill ${budgetHit?'pl-pill-down':'pl-pill-flat'}`}>Max {money0(plan.budget)} a trade</span>:null}{plan.exit!==null?<span className="pl-pill pl-pill-flat">Out at −{plan.exit}%</span>:null}{plan.levels.map(l=><span key={l.price} className="pl-pill pl-pill-level" style={{borderColor:tone(l.kind),color:tone(l.kind)}}>{l.kind} {l.price.toFixed(2)}</span>)}</div>
   {plan.trigger.trim()?<blockquote>{plan.trigger}</blockquote>:null}
  </section>;
 }

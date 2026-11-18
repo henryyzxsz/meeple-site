@@ -7,6 +7,7 @@
   var root = document.documentElement, section = document.getElementById("home");
   var reduce = function () { return matchMedia("(prefers-reduced-motion: reduce)").matches || root.getAttribute("data-motion") === "reduced"; };
   var shown = function () { return !section || !section.classList.contains("hidden"); };
+  var dark = function () { return root.getAttribute("data-theme") === "dark"; };
   root.classList.add("m-js");
   var UP = "#489b80", DOWN = "#e86654", BLUE = "#4b8aff", AMBER = "#d0790f", LAV = "#9181e0";
 
@@ -41,7 +42,7 @@
       var want = range(), m = (want[1] - want[0]) * 0.12; lo += (want[0] - m - lo) * 0.08; hi += (want[1] + m - hi) * 0.08;
       var y = function (v) { return pad + (1 - (v - lo) / (hi - lo)) * (h - pad * 2 - 26); }, x = function (k) { return pad + (k - p) * cw; };
       ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = "#1c21300c"; ctx.lineWidth = 1;
+      ctx.strokeStyle = dark() ? "#ffffff12" : "#1c21300c"; ctx.lineWidth = 1;
       for (var g = 1; g < 5; g++) { var gy = Math.round(pad + g * (h - pad * 2) / 5) + 0.5; ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
       // A running average and a fast average, for texture.
       var avg = [], ema = [], sum = 0, e = candles[0].c;
@@ -55,7 +56,7 @@
         ctx.shadowColor = col; ctx.shadowBlur = k > N - 4 ? 14 : 0;
         ctx.fillRect(cx - bw / 2, Math.min(y(c.o), y(c.c)), bw, Math.max(1.5, Math.abs(y(c.o) - y(c.c))));
         ctx.shadowBlur = 0;
-        ctx.fillStyle = "#1c213010"; ctx.fillRect(cx - bw / 2, h - pad - c.v * 22, bw, c.v * 22);
+        ctx.fillStyle = dark() ? "#ffffff14" : "#1c213010"; ctx.fillRect(cx - bw / 2, h - pad - c.v * 22, bw, c.v * 22);
         ctx.globalAlpha = 1;
       });
       marks = marks.filter(function (mk) { return x(mk.at) > -40; });
@@ -66,7 +67,7 @@
         var label = mk.up ? "BUY CALL" : "BUY PUT", ty = mk.up ? my + 30 : my - 22;
         ctx.font = "600 12px 'IBM Plex Mono', monospace"; var tw = ctx.measureText(label).width + 18;
         mx = Math.min(Math.max(mx, tw / 2 + 6), w - tw / 2 - 6); // keep the label inside the frame
-        ctx.fillStyle = "#f2f3f5e6"; ctx.strokeStyle = col; ctx.lineWidth = 1;
+        ctx.fillStyle = dark() ? "#161a22e6" : "#f2f3f5e6"; ctx.strokeStyle = col; ctx.lineWidth = 1;
         if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(mx - tw / 2, ty - 14, tw, 22, 6); ctx.fill(); ctx.stroke(); } else { ctx.fillRect(mx - tw / 2, ty - 14, tw, 22); }
         ctx.fillStyle = col; ctx.textAlign = "center"; ctx.fillText(label, mx, ty + 2);
       });
@@ -93,6 +94,8 @@
     draw(0);
     if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; visible ? play() : stop(); }).observe(canvas);
     document.addEventListener("visibilitychange", function () { document.hidden ? stop() : play(); });
+    // shared/theme.js announces a switch between light and dark. A still chart needs repainting; a moving one repaints itself.
+    document.addEventListener("meeple:theme", function () { if (!running) draw(0); });
     play();
   }
 

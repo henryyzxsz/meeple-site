@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node scripts/preview.cjs",
     "build": "node build-replay.mjs",
+    "dark": "node scripts/make-dark.cjs",
     "test": "node scripts/test.mjs",
     "typecheck": "node ui-build/node_modules/typescript/bin/tsc -p tsconfig.replay.json",
     "setup": "npm ci --prefix ui-build",

@@ -56,7 +56,7 @@ function MindChart({s,focus}:{s:Session;focus:number|null}) {
  </svg>
  <Lower s={s} pane={pane} focus={focus}/>
  {panes.length>1?<div className="pane-tabs" role="group" aria-label="Indicator under the chart">{panes.map(p=><button type="button" key={p.id} aria-pressed={p.id===pane} onClick={()=>setPane(p.id)}>{p.label}</button>)}<span>{PANES.find(p=>p.id===pane)!.help}</span></div>:null}
- <div className="chart-legend"><span style={{color:'#6f5fcf'}}>● VWAP</span><span style={{color:'#2f62d6'}}>● 9 EMA (5-min)</span><span style={{color:MEEPLE}}>● 21 EMA (5-min)</span><span>▲ Buy call</span><span>▼ Buy put</span><span>■ Sell</span></div></div>;
+ <div className="chart-legend"><span style={{color:'var(--ch-vwap)'}}>● VWAP</span><span style={{color:'var(--ch-trend)'}}>● 9 EMA (5-min)</span><span style={{color:'var(--ch-meeple)'}}>● 21 EMA (5-min)</span><span>▲ Buy call</span><span>▼ Buy put</span><span>■ Sell</span></div></div>;
 }
 function CheckList({checks}:{checks:Check[]}) {
  return <div className="check-list">{checks.map(c=><div className={c.ok?'yes':'no'} key={c.voice}><span className="check-mark">{c.ok?'✓':'✕'}</span><div><b>{c.voice} · {c.job}</b><p>{c.text}</p><small>{c.detail}</small></div></div>)}</div>;

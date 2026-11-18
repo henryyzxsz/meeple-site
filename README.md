@@ -27,6 +27,7 @@ npm run dev         # preview at http://localhost:4173
 npm test            # every test in tests/
 npm run typecheck   # the game's TypeScript
 npm run build       # rebuilds the game into dist/assets/
+npm run dark        # rebuilds the dark theme after any stylesheet change
 ```
 
 The preview serves `dist/` the way Vercel does, with the redirects and security headers from `vercel.json`, and runs the API routes that need no keys (news, markets, replay, and the request form, which only logs locally). The Dashboard and paper-bot data need Vercel's private keys, so they are empty locally. Never put keys in this repository.
@@ -58,7 +59,9 @@ Vercel serves `dist/` as it is checked in; there is no site-wide build.
   - **No spoilers:** the chart's scale only grows with candles already shown, the lesson's title appears after you choose, and Meeple's call is revealed after yours.
 - `shared/cinema.css`, `shared/cinema.js`: one look for every page, loaded last: calm daylight colors with soft glows, big headings, rounded white panels, dark pill buttons, a blurred sticky header, scroll reveals, a pointer glow on cards, and the Contact page layout.
 - `shared/contact.js`: sends the Contact form to `/api/request`.
-- `shared/site-extras.css`, `shared/site-extras.js`: the cookie banner, analytics that load only after Accept, form messages, and phone text sizes.
+- `shared/site-extras.css`, `shared/site-extras.js`: the cookie banner, analytics that load only after Accept, form messages, phone text sizes, and the light/dark button's styles.
+- `shared/theme.js`: light or dark. Every page loads it in the `<head>` before any stylesheet, so a saved choice is applied before the page paints. The site is light unless a visitor presses the sun/moon button in the header; the choice is kept in the browser (`localStorage` key `meeple-theme`) and sets `data-theme="dark"` on `<html>`. See "Dark mode" below.
+- `shared/dark-*.css`: the dark rules for the stylesheets in `assets/`, one file each, loaded right after its original. Generated; don't edit.
 - `shared/news-desk.*`, `shared/headlines.js`: the News section.
 - `shared/arena-desk.css`: the guest demo's extra styles.
 - `shared/play.css`: the Play page around the game: the sign-in card, session setup, live account strip, chart and indicators, trade ticket, closed trades, Meeple's Brain with its six views, result, the Meeple trade story and daily results.
@@ -100,11 +103,19 @@ These run as Vercel functions. Keys live in Vercel's environment settings only.
 - `scripts/preview.cjs`: the local preview (`npm run dev`).
 - `scripts/test.mjs`: runs every `tests/*.test.cjs` and `*.test.mjs`.
 - `scripts/make-brand-images.mjs`: redraws the icons and `dist/og-image.jpg` (`npm run images`).
+- `scripts/make-dark.cjs`, `scripts/dark-colors.cjs`: build the dark theme (`npm run dark`).
 - `scripts/fetch-sessions.mjs`: fetches recorded sessions.
 
 ## Rules worth keeping
 
 - **Colors:** a calm, light palette: page `#f7f8fc`, ink `#1b2030`, secondary text `#535b6c`, blue `#2f62d6`, amber text `#985708`, green `#1f7a5c`, red `#b4433c`, with soft sky, peach, mint and lavender tints. Keep text at 4.5:1 contrast or better; the page audit checks it.
+- **Dark mode is generated, not hand-written.** Design in light only, then run `npm run dark`.
+  - **What it does:** for every rule in every stylesheet, `scripts/make-dark.cjs` writes a partner rule under `:root[data-theme=dark]` holding only that rule's colors, each converted by `scripts/dark-colors.cjs` (same hue, remapped lightness). Stylesheets in `shared/` get the dark rules appended after a marker line; stylesheets in `assets/` get a `shared/dark-<name>` partner file.
+  - **It can't change the layout:** only color properties are copied. `border`, `outline` and `text-decoration` are reduced to their color, and shadows are left alone. `tests/dark.test.cjs` fails if a generated rule contains a size, or applies outside dark mode.
+  - **After editing any stylesheet,** run `npm run dark` and commit the result. `npm test` fails with "run: npm run dark" if you forget. Never edit below the marker line or in `shared/dark-*.css`.
+  - **Colors that scripts draw:** a color written as an SVG attribute (`fill="#1f8a68"`) is handled automatically for the files listed in `DRAWN` in the generator. A color written as an inline style isn't reachable, so name it as a CSS variable in a stylesheet and use `var(--name)` (see `--ch-*` and `--lv-*` in `play.css`). A canvas has to pick its own colors (see `dark()` in `intro.js`).
+  - **A new page** needs `<script src="/shared/theme.js"></script>` before its first stylesheet and `<button type="button" class="x-theme" data-theme-toggle></button>` in its header; the test checks both.
+  - **A fix the generator can't make** goes in `BY_HAND` in `make-dark.cjs`.
 - **Fonts:** only Space Grotesk and IBM Plex Mono, both open source under the SIL Open Font License. Don't add system font names such as `-apple-system`, `system-ui`, `ui-monospace`, `SFMono-Regular` or `Menlo`; on Apple devices they load Apple's own fonts.
 - **Security:** `vercel.json` sets HTTPS, security headers and a Content Security Policy. Browsers only run scripts from this site, plus inline scripts listed by fingerprint. If you edit an inline `<script>`, `npm test` fails and prints the new `sha256-…` value for `script-src`. `zod` is pinned through `overrides` because `@vercel/blob` pulls in an older one with a known issue; run `npm audit --omit=dev` before deploying. `/api/replay` only accepts real scene names.
 - **Honesty:** keep "simulated", "practice money" and "not investment advice" labels, label the featured scenes as Meeple's best trades, and keep the game strategy separate from the paper bot's record.
