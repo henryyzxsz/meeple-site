@@ -48,7 +48,7 @@ Every page's menu is Home, Play, Dashboard, News, About, Contact, and its logo g
 
 ### Frontend: `dist/`
 
-Vercel serves `dist/` as it is checked in; there is no site-wide build.
+Vercel serves `dist/` as it is checked in, except the game bundle, which it rebuilds on every deploy (see [Deployment](#deployment)).
 
 - `index.html` with `assets/index-brain-*.js` and `assets/index-graphite-*.css`: Home and the main site. Its sections switch by the address hash (`#scoreboard`, `#news`, `#about`), so links within Home scroll with JavaScript instead of using `#` links. The old home elements the main script writes to (`playsample`, `herotalk`, `hometoday`, `homeagents`, `homerecord`) stay in a hidden block; removing them would crash the script.
 - `shared/intro.css`, `shared/intro.js`: Home's top section, each part once: the hero, the campaign, options basics in three steps, the game walkthrough, the reveal, the six views, the playbooks, the rules and the scroll effects. There are no jargon flip cards and no recap of numbers; terms are explained where they appear. The hero chart is a drawn illustration, not market data, and says so. The example trade card is a real replay from Nov 2, 2026.
@@ -124,4 +124,9 @@ These run as Vercel functions. Keys live in Vercel's environment settings only.
 
 ## Deployment
 
-Vercel deploys `main` and serves `dist/` without rebuilding (`buildCommand` is `echo prebuilt`). Run `npm test` and commit the built files before deploying.
+Vercel deploys `main`. Its build command, `npm run setup && npm run build`, installs the game's build tools in `ui-build/`, then rebuilds the game from `app/mount.tsx` and `components/` into `dist/assets/arena-*.js` and points `challenge.html` at the new file. Everything else in `dist/` is served exactly as committed, including the generated dark theme, and the build runs no tests. Before deploying:
+
+1. If any stylesheet changed, run `npm run dark`.
+2. Run `npm run build` and remove the previous `arena-*.js`. The local preview serves the committed bundle, and `npm test` checks that `challenge.html` points at a file that exists.
+3. Run `npm test`.
+4. Commit the results.
