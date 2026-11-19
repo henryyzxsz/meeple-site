@@ -28,6 +28,7 @@ async function importLatestDay({ symbol, now = new Date(), request }) {
   if (stock.next_page_token) throw new Error('Stock candle page is incomplete');
   const underlyingBars = (stock.bars || []).filter(b => Date.parse(b.t) >= Date.parse(from) && Date.parse(b.t) < Date.parse(until));
   if (!underlyingBars.length) throw new Error('No underlying candles are available');
+  if (Date.parse(underlyingBars[0].t) !== Date.parse(from)) throw new Error('The recorded day is missing its opening minute');
   const spot = underlyingBars[0].o;
   // Initial catalog stays near the opening market price. Using an opening
   // price avoids selecting contracts from later winning price movements.

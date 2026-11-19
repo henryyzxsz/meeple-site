@@ -116,6 +116,32 @@ var require_historical_pricing = __commonJS({
         }
         return { ...bar, quotes };
       });
+      const openingTime = Date.parse(underlyingBars[0].t);
+      if (openingTime === underlying[0].time - MINUTE) {
+        const quotes = {};
+        for (const [contract, bars] of Object.entries(optionBars)) {
+          const first = bars.find((bar) => Date.parse(bar.t) === openingTime);
+          if (!first) continue;
+          const halfSpread = Math.max(0.01, first.o * 0.025);
+          quotes[contract] = {
+            bid: Math.max(0, round(first.o - halfSpread)),
+            ask: round(first.o + halfSpread),
+            time: openingTime,
+            observedAt: openingTime,
+            simulated: true,
+            tradable: true
+          };
+        }
+        frames.unshift({
+          time: openingTime,
+          open: underlying[0].open,
+          high: underlying[0].open,
+          low: underlying[0].open,
+          close: underlying[0].open,
+          volume: 0,
+          quotes
+        });
+      }
       return {
         schema: 1,
         symbol,
@@ -169,6 +195,7 @@ var require_alpaca_import = __commonJS({
       if (stock.next_page_token) throw new Error("Stock candle page is incomplete");
       const underlyingBars = (stock.bars || []).filter((b) => Date.parse(b.t) >= Date.parse(from) && Date.parse(b.t) < Date.parse(until));
       if (!underlyingBars.length) throw new Error("No underlying candles are available");
+      if (Date.parse(underlyingBars[0].t) !== Date.parse(from)) throw new Error("The recorded day is missing its opening minute");
       const spot = underlyingBars[0].o;
       const bounds = { strike_price_gte: String(spot * 0.99), strike_price_lte: String(spot * 1.01) };
       const contractQuery = new URLSearchParams({

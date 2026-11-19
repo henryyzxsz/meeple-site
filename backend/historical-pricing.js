@@ -50,6 +50,22 @@ function buildMarketDay({ symbol, date, underlyingBars, optionBars }) {
     }
     return { ...bar, quotes };
   });
+  // A completed 9:30 candle is only known at 9:31. Its opening print,
+  // however, is available at the bell. Use only opening prices here so a
+  // player starting at 9:30 cannot see the rest of that minute.
+  const openingTime = Date.parse(underlyingBars[0].t);
+  if (openingTime === underlying[0].time - MINUTE) {
+    const quotes = {};
+    for (const [contract, bars] of Object.entries(optionBars)) {
+      const first = bars.find(bar => Date.parse(bar.t) === openingTime);
+      if (!first) continue;
+      const halfSpread = Math.max(0.01, first.o * 0.025);
+      quotes[contract] = { bid: Math.max(0, round(first.o - halfSpread)), ask: round(first.o + halfSpread),
+        time: openingTime, observedAt: openingTime, simulated: true, tradable: true };
+    }
+    frames.unshift({ time: openingTime, open: underlying[0].open, high: underlying[0].open,
+      low: underlying[0].open, close: underlying[0].open, volume: 0, quotes });
+  }
   return {
     schema: 1, symbol, date, frames,
     pricing: {

@@ -34,10 +34,12 @@ test('premarket candles are kept apart from the game frames, before the open', a
   const day = await importLatestDay({ symbol: 'SPY', now: new Date('2026-11-03T17:00:00Z'), request: fixture().request });
   assert.deepEqual(day.premarket.map(b => b.close), [499, 499.5]);
   assert.ok(day.premarket.every(b => b.quotes === undefined && b.time <= day.frames[0].time));
-  assert.equal(day.frames.length, 2);
+  assert.equal(day.frames.length, 3);
+  assert.equal(day.frames[0].time, Date.parse('2026-11-02T14:30:00Z'));
+  assert.equal(day.frames[0].quotes[symbols[0]].ask, 2.05);
   const missing = await importLatestDay({ symbol: 'SPY', now: new Date('2026-11-03T17:00:00Z'), request: fixture(false, 'fail').request });
   assert.deepEqual(missing.premarket, []);
-  assert.equal(missing.frames.length, 2);
+  assert.equal(missing.frames.length, 3);
 });
 test('exchange timestamps handle daylight saving and early closes', () => {
   assert.equal(easternTimestamp('2026-07-01', '09:30'), '2026-07-01T13:30:00.000Z');
