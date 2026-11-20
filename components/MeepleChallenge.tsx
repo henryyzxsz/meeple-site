@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {type Session,type State,type Kind,type Trade,type Play,type Check,type Position,validateSession,initial,buy,close,step,equity,accountReturn,benchmark,outcomeOf,price,maxContracts,setBrackets,meepleReturn} from './replay-engine';
 import PlayChart,{type Mark} from './PlayChart';
-const money=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
+const USD=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}),money=(n:number)=>USD.format(n);
 const pct=(n:number)=>`${n>=0?'+':''}${n.toFixed(1)}%`;
 const signed=(n:number)=>`${n>=0?'+':'−'}${money(Math.abs(n))}`;
 const STOPS=[20,30,50],TARGETS=[20,50,100];

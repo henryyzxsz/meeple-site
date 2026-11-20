@@ -29,4 +29,4 @@ export async function gameRequest<T>(input:Record<string,unknown>):Promise<T>{
  throw new Error('Game changed. Try again.');
 }
 export const command=()=>crypto.randomUUID();
-export const timeET=(time:number)=>new Date(time).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
+export {clock as timeET} from './indicators';

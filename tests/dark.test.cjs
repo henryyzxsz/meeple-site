@@ -73,9 +73,10 @@ test('generated dark rules only ever apply in dark mode', () => {
   }
 });
 
-test('the site is light unless a visitor chooses dark', () => {
+test('the site is dark unless a visitor chooses light', () => {
   const js = fs.readFileSync(path.join(dist, 'shared', 'theme.js'), 'utf8');
-  assert.match(js, /localStorage\.getItem\(KEY\) === "dark" \? "dark" : "light"/);
+  assert.match(js, /localStorage\.getItem\(KEY\) === "light" \? "light" : "dark"/);
+  assert.match(js, /catch \(e\) \{ return "dark"; \}/);
   assert.doesNotMatch(js, /prefers-color-scheme/);
   // No page ships with the dark attribute already set.
   for (const page of fs.readdirSync(dist).filter(f => f.endsWith('.html'))) assert.doesNotMatch(fs.readFileSync(path.join(dist, page), 'utf8'), /<html[^>]*data-theme/, page);

@@ -3,9 +3,14 @@
 export interface Bar {time:number;open:number;high:number;low:number;close:number;volume?:number}
 export interface Fill {contract:string;side:'buy'|'sell';quantity:number;price:number;time:number;automatic?:boolean}
 
-export const clock=(t:number)=>new Date(t).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
+/** Wraps a formatter so each value is formatted once. Building an Intl formatter is slow, and the live chart asks
+ *  for the same few times on every frame, so both the formatter and its answers are kept. */
+export function remember<K,V>(make:(k:K)=>V,limit=4000):(k:K)=>V{const seen=new Map<K,V>();return k=>{let v=seen.get(k);if(v===undefined&&!seen.has(k)){v=make(k);if(seen.size>=limit)seen.clear();seen.set(k,v)}return v as V}}
+const NY_CLOCK=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
+const NY_24=new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hour12:false});
+export const clock=remember((t:number)=>NY_CLOCK.format(t));
 /** Minutes since midnight in New York. */
-export const etMinute=(t:number)=>{const [h,m]=new Date(t).toLocaleTimeString('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hour12:false}).split(':').map(Number);return h*60+m};
+export const etMinute=remember((t:number)=>{const [h,m]=NY_24.format(t).split(':').map(Number);return h*60+m});
 
 /** Exponential moving average, seeded with the first value. */
 export function ema(values:number[],n:number):number[]{const k=2/(n+1),out:number[]=[];values.forEach((v,i)=>out.push(i?out[i-1]+(v-out[i-1])*k:v));return out}

@@ -1,9 +1,9 @@
 // Light or dark. Loaded in the <head> before any stylesheet, so the saved choice is applied before the page paints
-// and nothing flashes. The site is light unless a visitor picks dark; the choice is kept in this browser only.
+// and nothing flashes. The site is dark unless a visitor picks light; the choice is kept in this browser only.
 // The dark colors themselves are generated into the stylesheets by scripts/make-dark.cjs.
 (function () {
   var KEY = "meeple-theme", root = document.documentElement, PAGE = { light: "#f6f7fb", dark: "#10141c" };
-  var saved = function () { try { return localStorage.getItem(KEY) === "dark" ? "dark" : "light"; } catch (e) { return "light"; } };
+  var saved = function () { try { return localStorage.getItem(KEY) === "light" ? "light" : "dark"; } catch (e) { return "dark"; } };
   var current = function () { return root.getAttribute("data-theme") === "dark" ? "dark" : "light"; };
   function apply(theme) {
     if (theme === "dark") root.setAttribute("data-theme", "dark"); else root.removeAttribute("data-theme");

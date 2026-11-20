@@ -22,7 +22,7 @@ const IDEAS:Record<string,string[]>={
  wait:['Wait for the first 10 minutes, then decide','Only trade a clean break of a level I marked','Stay out unless the trend lines agree'],
  '':['Pick a direction above for ideas, or write your own'],
 };
-const money0=(v:number)=>v.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+const USD0=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}),money0=(v:number)=>USD0.format(v);
 const signedPct=(v:number)=>`${v>=0?'+':''}${v.toFixed(2)}%`;
 
 function Choice<T extends string|number|null>({label,value,options,onChange}:{label:string;value:T;options:[T,string][];onChange:(v:T)=>void}){

@@ -4,17 +4,18 @@ import type {Session as AuthSession} from '../ui-build/node_modules/@supabase/su
 import MeepleDemo from './MeepleChallenge';
 import {OwnerPanel,SavedHistory} from './AccountControls';
 import PlayChart,{type Mark} from './PlayChart';
-import {closedTrades,openBook,series,viewsAt,leanOf,type Bar,type Closed,type View} from './indicators';
+import {closedTrades,openBook,series,viewsAt,leanOf,remember,type Bar,type Closed,type View} from './indicators';
 import {PlanStep,PlanCard,PlanReview,levelLines,EMPTY_PLAN,type Plan} from './PlanSession';
 import {supabase,gameRequest,command,timeET,type Run,type Setup,type Review,type Summary,type Fill,type Contract} from './meeple-client';
-const money=(v:number)=>v.toLocaleString('en-US',{style:'currency',currency:'USD'});
+const USD=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}),money=(v:number)=>USD.format(v);
 const signed=(v:number)=>`${v>=0?'+':'−'}${money(Math.abs(v))}`;
 const pct=(v:number)=>`${v>=0?'+':''}${v.toFixed(2)}%`;
 const tone=(v:number)=>v>0?'up':v<0?'down':'flat';
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Something went wrong. Please try again.';
 const INDEXES:[string,string][]=[['SPY','S&P 500 fund'],['QQQ','Nasdaq-100 fund'],['IWM','Russell 2000 fund']];
-const shortDate=(d:string)=>{const t=new Date(d+'T12:00:00Z');return isNaN(+t)?d:t.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})};
-const longDate=(d:string)=>{const t=new Date(d+'T12:00:00Z');return isNaN(+t)?d:t.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})};
+const SHORT_DATE=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'}),LONG_DATE=new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+const shortDate=remember((d:string)=>{const t=new Date(d+'T12:00:00Z');return isNaN(+t)?d:SHORT_DATE.format(t)});
+const longDate=remember((d:string)=>{const t=new Date(d+'T12:00:00Z');return isNaN(+t)?d:LONG_DATE.format(t)});
 // Option symbols look like SPY261103C00753000: underlying, expiry, C or P, strike × 1000.
 function describe(symbol:string,contracts:Contract[]){
  const c=contracts.find(x=>x.symbol===symbol);
@@ -132,9 +133,15 @@ function Seg<T extends string|number>({label,value,options,onChange,disabled}:{l
  return <div className="pl-field"><span className="pl-label" id={`pl-${label.replace(/\W+/g,'-')}`}>{label}</span><div className="pl-seg" role="radiogroup" aria-labelledby={`pl-${label.replace(/\W+/g,'-')}`}>{options.map(([v,text])=><button key={String(v)} type="button" role="radio" aria-checked={v===value} disabled={disabled} onClick={()=>onChange(v)}>{text}</button>)}</div></div>;
 }
 
-function ContractRows({name,legend,contracts,value,onPick,price,minimumPremium=0}:{name:string;legend:string;contracts:Contract[];value:string;onPick:(s:string)=>void;price:'ask'|'bid';minimumPremium?:number}){
+/** How far a strike sits from the index price, in plain words. */
+const away=(strike:number,spot:number)=>{const d=strike-spot;return Math.abs(d)<.5?'at the price':`${Math.abs(d).toFixed(2)} ${d>0?'above':'below'}`};
+/** Small line icons, drawn here so the page loads nothing extra. */
+const ICONS={up:'M7 17 17 7M8 7h9v9',down:'M7 7l10 10M17 8v9H8',bulb:'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z',clock:'M12 7v5l3 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',wallet:'M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 7l12-4v4M16 14h1',shield:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'} as const;
+function Icon({name}:{name:keyof typeof ICONS}){return <svg className="pl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]}/></svg>}
+
+function ContractRows({name,legend,contracts,value,onPick,price,minimumPremium=0,spot,nearest}:{name:string;legend:string;contracts:Contract[];value:string;onPick:(s:string)=>void;price:'ask'|'bid';minimumPremium?:number;spot?:number;nearest?:string}){
  return <fieldset className="pl-contracts"><legend>{legend}</legend><div className="pl-rowhead" aria-hidden="true"><span>Strike</span><span>Expiry</span><span>Bid</span><span>Ask</span></div>
-  {contracts.length?contracts.map(c=>{const note=quoteNote(c,minimumPremium);return <label key={c.symbol} className={`pl-row${note?' pl-off':''}${c.symbol===value?' pl-on':''}`}><input type="radio" name={name} value={c.symbol} checked={c.symbol===value} disabled={!!note} onChange={()=>onPick(c.symbol)}/><span className="pl-strike">${c.strike}</span><span>{shortDate(c.expiry)}{c.quote?.estimated?<small> · estimated</small>:null}</span>{note?<em className="pl-flag" title="Can’t be traded right now">{note==='Stale'?'Stale quote':note==='No quote'?'No quote':note}</em>:<><span className={price==='bid'?'pl-use':''}>{money(c.quote!.bid)}</span><span className={price==='ask'?'pl-use':''}>{money(c.quote!.ask)}</span></>}</label>}):<p className="pl-empty">No contracts available right now.</p>}
+  {contracts.length?contracts.map(c=>{const note=quoteNote(c,minimumPremium);return <label key={c.symbol} className={`pl-row${note?' pl-off':''}${c.symbol===value?' pl-on':''}`}><input type="radio" name={name} value={c.symbol} checked={c.symbol===value} disabled={!!note} onChange={()=>onPick(c.symbol)}/><span className="pl-strike">${c.strike}{c.symbol===nearest?<em className="pl-near">nearest</em>:null}{spot!=null?<small>{away(c.strike,spot)}</small>:null}</span><span>{shortDate(c.expiry)}{c.quote?.estimated?<small> · estimated</small>:null}</span>{note?<em className="pl-flag" title="Can’t be traded right now">{note==='Stale'?'Stale quote':note==='No quote'?'No quote':note}</em>:<><span className={price==='bid'?'pl-use':''}>{money(c.quote!.bid)}</span><span className={price==='ask'?'pl-use':''}>{money(c.quote!.ask)}</span></>}</label>}):<p className="pl-empty">No contracts available right now.</p>}
  </fieldset>;
 }
 
@@ -198,6 +205,9 @@ function AccountGame({session}:{session:AuthSession}){
  async function compare(){if(!run||!await claimAction())return;setError('');try{setReview(await gameRequest<Review>({action:'comparison',gameId:run.id}));setPick(0);setShow('both');window.setTimeout(()=>compareRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),60)}catch(e){setError(errorText(e))}finally{lock.current=false;actionBusy.current=false;setBusy(false)}}
  const available=run?.contracts.filter(c=>c.type===kind)??[];
  const usable=available.filter(c=>!quoteNote(c,spread?0:0.5));
+ // The contract nearest the index price is marked, and picked first, since it's the plainest place to start.
+ const spot=liveBars.at(-1)?.close,nearest=spot==null?undefined:[...usable].sort((a,b)=>Math.abs(a.strike-spot)-Math.abs(b.strike-spot))[0]?.symbol;
+ useEffect(()=>{if(run?.status==='active'&&!contract&&nearest)setContract(nearest)},[run?.status,contract,nearest]);
  const chosen=usable.find(c=>c.symbol===contract)??usable[0];
  const shortChoices=usable.filter(c=>c.symbol!==chosen?.symbol&&(!chosen?.quote||!c.quote||chosen.quote.ask-c.quote.bid<=0||chosen.quote.ask-c.quote.bid>=0.5));
  const shortChosen=shortChoices.find(c=>c.symbol===short)??shortChoices[0];
@@ -214,6 +224,8 @@ function AccountGame({session}:{session:AuthSession}){
  const verdict=review?(review.result.playerReturn>review.result.meepleReturn?'win':review.result.playerReturn===review.result.meepleReturn?'tie':'lose'):'';
  const playAgain=()=>setupRef.current?.scrollIntoView({behavior:'smooth',block:'start'});
  useEffect(()=>{if(running){setPhase('choose');window.scrollTo({top:0,behavior:'smooth'})}},[running]);
+ // While a game is live, the floating background pieces slow to a stop and dim, so nothing competes with the chart.
+ useEffect(()=>{if(!running)return;const r=document.documentElement;r.setAttribute('data-live','');return()=>r.removeAttribute('data-live')},[running]);
  async function openPlan(){
   if(!selectedTime)return;const key=`${index}|${selectedTime.index}`;
   if(planFor.current!==key){setPlan(EMPTY_PLAN);planFor.current=key}
@@ -235,6 +247,14 @@ function AccountGame({session}:{session:AuthSession}){
   catch(e){const m=errorText(e);if(mounted.current&&planFor.current===key)setPreviewNote(/unknown action/i.test(m)?'The day preview needs a small update on the game server, so it isn’t available yet. You can still plan your lean, your levels and your rules.':`Couldn’t load the day so far. ${m}`)}
  }
  const budgetHit=!!played?.budget&&estimate!==null&&canOrder&&Math.abs(estimate)>played.budget;
+ // The order in plain numbers: what it costs, the most it can lose, and what cash is left.
+ const width=spread&&chosen&&shortChosen?Math.abs(chosen.strike-shortChosen.strike)*100*quantity:0;
+ const order=estimate===null||!canOrder?null:estimate>=0?{pay:estimate,lose:estimate,credit:false}:{pay:-estimate,lose:Math.max(0,width+estimate),credit:true};
+ const holding=!!run&&Object.values(run.player.positions).some(q=>q!==0);
+ const coach=!run?'':run.player.trades.length===0?`Watch a few candles first. When you have a hunch about where ${run.index} is heading, pick Up or Down under Place a trade.`:holding?'Your position is open. Close it under the chart whenever you like. Anything still open closes on its own when time runs out.':'No open positions. Wait for your next idea, or try the other direction.';
+ const ticketRef=useRef<HTMLElement>(null),[ticketSeen,setTicketSeen]=useState(true);
+ // On phones the ticket sits below the chart, so a small button jumps to it while it's out of view.
+ useEffect(()=>{const el=ticketRef.current;if(!running||!el||typeof IntersectionObserver==='undefined')return;const io=new IntersectionObserver(([e])=>setTicketSeen(e.isIntersecting),{threshold:.15});io.observe(el);return()=>io.disconnect()},[running]);
 
  const setupPanel=<section className="pl-card pl-setup" ref={setupRef} aria-labelledby="pl-setup-title"><p className="pl-eyebrow">{finished?'Play again':'New session'}</p><h2 id="pl-setup-title">{finished?'Play another session':'Choose your session'}</h2>
   <div className="pl-field"><span className="pl-label" id="pl-index-label">Index</span><div className="pl-indexes" role="radiogroup" aria-labelledby="pl-index-label">{INDEXES.map(([sym,name])=>{const saved=summary?.today.some(t=>t.index_symbol===sym),open=summary?.unlockedIndexes.includes(sym);return <button key={sym} type="button" role="radio" aria-checked={index===sym} onClick={()=>setIndex(sym)}><b>{sym}</b><small>{name}</small>{saved?<em>Saved today</em>:null}{open?<em className="pl-em-unlock">Unlocked</em>:null}</button>})}</div></div>
@@ -262,9 +282,10 @@ function AccountGame({session}:{session:AuthSession}){
    <div><span>Return</span><b className={`pl-${tone(playerReturn)}`}>{pct(playerReturn)}</b></div>
    <div><span>Cash</span><b>{money(run.player.cash)}</b></div>
    <div><span>Started with</span><b>$10,000.00</b></div>
-   <div className="pl-progress"><div className="pl-progress-top"><span>{run.index} · {elapsed} / {run.durationMinutes} market minutes</span><span>{run.speed/60} candle{run.speed===60?'':'s'}/sec · no pause</span></div><div className="pl-bar"><i style={{width:`${elapsed/run.durationMinutes*100}%`}}/></div></div>
+   <div className="pl-progress"><div className="pl-progress-top"><span>{run.index} · {elapsed} / {run.durationMinutes} market minutes</span><span><Icon name="clock"/>{run.durationMinutes-elapsed} min left · {run.speed/60} candle{run.speed===60?'':'s'}/sec · no pause</span></div><div className="pl-bar"><i style={{width:`${elapsed/run.durationMinutes*100}%`}}/></div></div>
    <button type="button" className="pl-btn pl-btn-soft pl-end" disabled={blocked} onClick={()=>void mutate({action:'finish',gameId:run.id})} title="Ends now and closes your positions. Early finishes aren’t saved as today’s result.">End early</button>
   </section>:null}
+  {run&&running?<p className="pl-coach"><Icon name="bulb"/><span>{coach}</span></p>:null}
 
   {run&&finished?<section className="pl-card pl-result" aria-labelledby="pl-result-title">
    <p className="pl-eyebrow">Session complete · {run.index} · {longDate(run.date)}</p>
@@ -294,17 +315,28 @@ function AccountGame({session}:{session:AuthSession}){
     <OpenPositions run={run} blocked={blocked} onClose={list=>void closePositions(list)}/>
     {run.automaticExits?.length?<section className="pl-card"><h3>Active automatic exits</h3><ul>{run.automaticExits.map(p=><li key={p.id}>{p.legs.map(l=>describe(l.contract,run.contracts)).join(' / ')} · Stop {p.stopLossPercent==null?'off':`${p.stopLossPercent}%`} · Target {p.takeProfitPercent==null?'off':`${p.takeProfitPercent}%`} <button className="pl-btn pl-btn-soft pl-btn-small" disabled={blocked} onClick={()=>void mutate({action:'cancel-exit',gameId:run.id,exitId:p.id})}>Cancel exits</button></li>)}</ul></section>:null}
     <PlanCard plan={played} budgetHit={budgetHit}/></div>
-   <section className="pl-card pl-ticket" aria-labelledby="pl-ticket-title"><h2 id="pl-ticket-title">Place a trade</h2>
-    <Seg label="Option" value={kind} options={[['call','Call · expects up'],['put','Put · expects down']]} onChange={v=>{setKind(v);setContract('');setShort('')}}/>
-    <Seg label="Trade type" value={spread?'spread':'single'} options={[['single','Single option'],['spread','Vertical spread']]} onChange={v=>setSpread(v==='spread')}/>
-    <ContractRows name="pl-buy" legend={spread?'Buy this contract':'Contract'} contracts={available} value={chosen?.symbol??''} onPick={setContract} price="ask" minimumPremium={spread?0:0.5}/>
-    {spread?<ContractRows name="pl-sell" legend="Sell this contract" contracts={shortChoices} value={shortChosen?.symbol??''} onPick={setShort} price="bid"/>:null}
-    <div className="pl-qty"><label htmlFor="pl-qty">Quantity</label><div><button type="button" aria-label="One fewer" disabled={quantity<=1} onClick={()=>setQuantity(q=>Math.max(1,q-1))}>−</button><input id="pl-qty" type="number" inputMode="numeric" min={1} step={1} value={quantity} onChange={e=>setQuantity(Math.max(1,Math.floor(Number(e.target.value)||1)))}/><button type="button" aria-label="One more" onClick={()=>setQuantity(q=>q+1)}>+</button><button type="button" className="pl-max" disabled={most<1} aria-label={`Max: ${most} contract${most===1?'':'s'}`} title="As many as your cash covers at the current price, with a small cushion in case it moves" onClick={()=>setQuantity(most)}>Max <small>{most}</small></button></div></div>
-    {estimate!==null&&canOrder?<p className="pl-est">About {money(Math.abs(estimate))} at current quotes{spread?' (net)':''}. The server sets the actual fill.{quantity>most?<b className="pl-over"> That’s more than your cash covers right now (max {most}).</b>:budgetHit?<b className="pl-over"> That’s above your {money(played!.budget!).replace('.00','')} plan limit.</b>:null}</p>:null}
-    <details className="pl-notes"><summary>Optional automatic exits</summary><div className="pl-field-row"><div className="pl-field"><label htmlFor="pl-stop">Stop-loss %</label><input className="pl-select" id="pl-stop" type="number" min="0.1" max="99" step="0.1" placeholder="Off" value={stopLoss} onChange={e=>setStopLoss(e.target.value)}/></div><div className="pl-field"><label htmlFor="pl-target">Profit target %</label><input className="pl-select" id="pl-target" type="number" min="0.1" max="1000" step="0.1" placeholder="Off" value={takeProfit} onChange={e=>setTakeProfit(e.target.value)}/></div></div><p>For a new position. Exits fill at the next available simulated quote after the trigger. For credit spreads, percentages use the maximum potential loss. Manually changing either contract cancels its linked exit.</p></details>
-    <button type="button" className={`pl-btn pl-btn-trade pl-${kind}`} disabled={blocked||!canOrder||quantity>most} onClick={()=>void mutate({action:'order',gameId:run.id,automaticExit:stopLoss||takeProfit?{stopLossPercent:stopLoss?Number(stopLoss):null,takeProfitPercent:takeProfit?Number(takeProfit):null}:null,legs:[{contract:chosen!.symbol,side:'buy',quantity},...(spread?[{contract:shortChosen!.symbol,side:'sell',quantity}]:[])]})}>{spread?'Open spread':kind==='call'?'Buy call':'Buy put'}</button>
+   <section className="pl-card pl-ticket" ref={ticketRef} aria-labelledby="pl-ticket-title"><div className="pl-ticket-head"><h2 id="pl-ticket-title">Place a trade</h2><span className="pl-ticket-cash"><Icon name="wallet"/>{money(run.player.cash)} cash</span></div>
+    <p className="pl-ticket-intro">Three choices. Nothing is bought until you press the button at the bottom.</p>
+    <div className="pl-tstep"><p className="pl-tstep-head"><span className="pl-tnum" aria-hidden="true">1</span><span className="pl-label" id="pl-Option">Which way do you think {run.index} will go?</span></p>
+     <div className="pl-dir" role="radiogroup" aria-labelledby="pl-Option">{([['call','up','Up','Buy a call',spread?'Two calls, one bought and one sold':'Gains if the price rises'],['put','down','Down','Buy a put',spread?'Two puts, one bought and one sold':'Gains if the price falls']] as const).map(([v,icon,big,small,line])=><button key={v} type="button" role="radio" aria-checked={kind===v} aria-label={`${big}: ${spread?(v==='call'?'call spread':'put spread'):small.toLowerCase()}`} className={`pl-dir-${icon}`} onClick={()=>{setKind(v);setContract('');setShort('')}}><Icon name={icon}/><b>{big}</b><span>{spread?(v==='call'?'Call spread':'Put spread'):small}</span><small>{line}</small></button>)}</div>
+    </div>
+    <div className="pl-tstep"><p className="pl-tstep-head"><span className="pl-tnum" aria-hidden="true">2</span><span className="pl-label">Pick a contract</span></p>
+     <p className="pl-why">The strike is the price this option is tied to. {spot!=null?<>{run.index} is at <b>{spot.toFixed(2)}</b> now. </>:null}Closer strikes cost more and move more. Ask is the price per share, and one contract covers 100 shares.</p>
+     <Seg label="Trade type" value={spread?'spread':'single'} options={[['single','Single option'],['spread','Spread · advanced']]} onChange={v=>setSpread(v==='spread')}/>
+     <ContractRows name="pl-buy" legend={spread?'Buy this contract':'Contract'} contracts={available} value={chosen?.symbol??''} onPick={setContract} price="ask" minimumPremium={spread?0:0.5} spot={spot} nearest={nearest}/>
+     {spread?<ContractRows name="pl-sell" legend="Sell this contract" contracts={shortChoices} value={shortChosen?.symbol??''} onPick={setShort} price="bid" spot={spot}/>:null}
+    </div>
+    <div className="pl-tstep pl-tstep-end"><p className="pl-tstep-head"><span className="pl-tnum" aria-hidden="true">3</span><span className="pl-label">How many?</span></p>
+     <div className="pl-qty"><label htmlFor="pl-qty">Quantity</label><div><button type="button" aria-label="One fewer" disabled={quantity<=1} onClick={()=>setQuantity(q=>Math.max(1,q-1))}>−</button><input id="pl-qty" type="number" inputMode="numeric" min={1} step={1} value={quantity} onChange={e=>setQuantity(Math.max(1,Math.floor(Number(e.target.value)||1)))}/><button type="button" aria-label="One more" onClick={()=>setQuantity(q=>q+1)}>+</button><button type="button" className="pl-max" disabled={most<1} aria-label={`Max: ${most} contract${most===1?'':'s'}`} title="As many as your cash covers at the current price, with a small cushion in case it moves" onClick={()=>setQuantity(most)}>Max <small>{most}</small></button></div></div>
+    </div>
+    {order?<div className="pl-sum"><div><span>{order.credit?'You receive about':'You pay about'}</span><b>{money(order.pay)}</b>{!spread&&chosen?.quote?<small>{quantity} × 100 × {money(chosen.quote.ask)}</small>:<small>net of both legs</small>}</div><div><span><Icon name="shield"/>Most you can lose</span><b className="pl-down">{money(order.lose)}</b><small>{spread?'capped by the spread':'if it drops to $0'}</small></div>{!order.credit?<div><span>Cash left after</span><b>{money(Math.max(0,run.player.cash-order.pay))}</b><small>of {money(run.player.cash)}</small></div>:null}</div>:null}
+    {order&&!spread?<p className="pl-plain">{kind==='call'?`If ${run.index} rises, this call usually gains value. If it falls or stalls, the call loses value.`:`If ${run.index} falls, this put usually gains value. If it rises or stalls, the put loses value.`} You can sell it any time before the session ends.</p>:order?<p className="pl-plain">A spread pairs a bought option with a sold one, which caps both what you can make and what you can lose.</p>:null}
+    {estimate!==null&&canOrder?<p className="pl-est">Estimated from the quotes on screen{spread?' (net)':''}. The server sets the actual fill.{quantity>most?<b className="pl-over"> That’s more than your cash covers right now (max {most}).</b>:budgetHit?<b className="pl-over"> That’s above your {money(played!.budget!).replace('.00','')} plan limit.</b>:null}</p>:null}
+    <details className="pl-notes"><summary>Optional automatic exits <em className="pl-adv">advanced</em></summary><div className="pl-field-row"><div className="pl-field"><label htmlFor="pl-stop">Stop-loss %</label><input className="pl-select" id="pl-stop" type="number" min="0.1" max="99" step="0.1" placeholder="Off" value={stopLoss} onChange={e=>setStopLoss(e.target.value)}/></div><div className="pl-field"><label htmlFor="pl-target">Profit target %</label><input className="pl-select" id="pl-target" type="number" min="0.1" max="1000" step="0.1" placeholder="Off" value={takeProfit} onChange={e=>setTakeProfit(e.target.value)}/></div></div><p>For a new position. Exits fill at the next available simulated quote after the trigger. For credit spreads, percentages use the maximum potential loss. Manually changing either contract cancels its linked exit.</p></details>
+    <button type="button" className={`pl-btn pl-btn-trade pl-${kind}`} disabled={blocked||!canOrder||quantity>most} onClick={()=>void mutate({action:'order',gameId:run.id,automaticExit:stopLoss||takeProfit?{stopLossPercent:stopLoss?Number(stopLoss):null,takeProfitPercent:takeProfit?Number(takeProfit):null}:null,legs:[{contract:chosen!.symbol,side:'buy',quantity},...(spread?[{contract:shortChosen!.symbol,side:'sell',quantity}]:[])]})}>{spread?'Open spread':kind==='call'?'Buy call':'Buy put'}{order&&!order.credit?<small>about {money(order.pay)}</small>:null}</button>
     <p className="pl-hint">Buys fill at the simulated ask, sells at the simulated bid. Recorded-price mode blocks stale or missing quotes. Practice mode labels estimated quotes.</p>
    </section>
+   {!ticketSeen?<button type="button" className="pl-jump" onClick={()=>ticketRef.current?.scrollIntoView({behavior:'smooth',block:'start'})}>Place a trade <span aria-hidden="true">↓</span></button>:null}
   </div>:null}
 
   {run?<div className="pl-lower">
